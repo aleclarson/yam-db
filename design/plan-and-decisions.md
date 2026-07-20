@@ -64,7 +64,7 @@ Success means the representative fixture exercises the hard relationships and re
 
 ## Phased plan before implementation
 
-This plan deliberately stops at the implementation boundary.
+This is the longer-term readiness plan for the full architecture and deliberately stops at its implementation boundary. It is not a gate for the disposable exploratory V1; that smaller effort is defined in [Minimal pre-alpha first steps](./first-steps.md).
 
 ### Phase 0: resolve contract prototypes
 

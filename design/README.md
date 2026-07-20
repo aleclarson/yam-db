@@ -6,18 +6,19 @@ Last reviewed: 2026-07-20
 
 This design is organized as a review set:
 
+- [Minimal pre-alpha first steps](./first-steps.md)
 - [Storage, schema, identity, and YAML](./storage-schema-and-identity.md)
 - [SDK, CLI, SQLite, and lifecycle](./sdk-cli-and-lifecycle.md)
 - [Git, exports, releases, and failure handling](./git-exports-and-releases.md)
 - [Alternatives, proof of concept, plan, decisions, and acceptance](./plan-and-decisions.md)
 
-Together these documents define one proposed architecture. Syntax examples are illustrative unless a decision is explicitly marked fixed.
+Together these documents define one proposed architecture. Syntax examples are illustrative unless a decision is explicitly marked fixed. The first-steps roadmap intentionally defers much of the eventual hardening so the core workflow can be tested quickly against disposable Git-tracked data.
 
 ## Executive summary
 
 yam-db should be a local tool for small-to-medium reference datasets whose durable source of truth is human-reviewable YAML in Git. It should provide a schema, stable generated identities, deterministic serialization, transactional mutations, validation, read-only SQL over an ephemeral SQLite projection, deterministic exports, and content fingerprints. It should not become an application database, migration system, synchronization service, or Postgres replacement.
 
-The recommended first release has six command areas: `init`, `validate`, `run`, `query`, `export`, and `fingerprint`. `run` should initially accept a script file and standard input; inline source strings should wait until their shell-quoting, history-leakage, and runtime behavior are deliberately specified. Mutations should go through one transaction-scoped SDK, while `query` may expose plain read-only SQL. Dedicated bulk, rename, diff, and re-key commands can follow only where they provide safer semantics or materially better review output than an SDK operation.
+The broader architecture proposes six command areas for an eventual hardened release: `init`, `validate`, `run`, `query`, `export`, and `fingerprint`. The immediate exploratory V1 is intentionally smaller: `validate`, `query`, and JavaScript-file `run`, with one script invocation acting as one in-memory mutation unit. See the [minimal first-steps roadmap](./first-steps.md). Dedicated bulk, rename, diff, re-key, export, and hardening work should follow only if the basic workflow proves useful.
 
 The highest-impact recommendations are:
 
@@ -29,7 +30,7 @@ The highest-impact recommendations are:
 6. Make base-aware identity checking a CI policy gate. A snapshot alone cannot prove whether a remove-plus-add was an accidental re-creation or an intentional replacement, so destructive identity changes must be surfaced and explicitly approved.
 7. Keep record identity, record content revision, catalog fingerprint/release, and downstream model version separate.
 
-Several details must be prototyped before implementation: SDK shape, script loading and TypeScript execution, the exact schema/check language, UUID strategy, canonical YAML emitter behavior, multi-file recovery, sharding thresholds, SQLite driver, and the base-aware approval mechanism.
+Several details must be prototyped before the broader contract is finalized: SDK shape, script loading and TypeScript execution, the exact schema/check language, UUID strategy, canonical YAML emitter behavior, multi-file recovery, sharding thresholds, SQLite driver, and the base-aware approval mechanism. The exploratory V1 exists to answer the first few questions without waiting for the hardening decisions.
 
 ## Evidence and material assumptions
 

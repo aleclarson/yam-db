@@ -1,0 +1,300 @@
+- id: 00000000-0000-4000-8000-000000001001
+  item_id: 00000000-0000-4000-8000-000000000201
+  intent: origin_story
+  text: How did you first get interested in playing piano?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001002
+  item_id: 00000000-0000-4000-8000-000000000201
+  intent: memorable_experience
+  text: What memorable experience have you had with playing piano?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001003
+  item_id: 00000000-0000-4000-8000-000000000201
+  intent: revealing_opinion
+  text: What opinion do you hold about playing piano?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001004
+  item_id: 00000000-0000-4000-8000-000000000201
+  intent: personal_meaning
+  text: 'What does this mean to you: playing piano?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001005
+  item_id: 00000000-0000-4000-8000-000000000201
+  intent: reply_opening
+  text: What would you ask someone who enjoys playing piano?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001006
+  item_id: 00000000-0000-4000-8000-000000000202
+  intent: origin_story
+  text: How did you first get interested in writing fiction?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001007
+  item_id: 00000000-0000-4000-8000-000000000202
+  intent: memorable_experience
+  text: What memorable experience have you had with writing fiction?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001008
+  item_id: 00000000-0000-4000-8000-000000000202
+  intent: revealing_opinion
+  text: What opinion do you hold about writing fiction?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001009
+  item_id: 00000000-0000-4000-8000-000000000202
+  intent: personal_meaning
+  text: 'What does this mean to you: writing fiction?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001010
+  item_id: 00000000-0000-4000-8000-000000000202
+  intent: reply_opening
+  text: What would you ask someone who enjoys writing fiction?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001011
+  item_id: 00000000-0000-4000-8000-000000000203
+  intent: origin_story
+  text: How did you first get interested in making pottery?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001012
+  item_id: 00000000-0000-4000-8000-000000000203
+  intent: memorable_experience
+  text: What memorable experience have you had with making pottery?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001013
+  item_id: 00000000-0000-4000-8000-000000000203
+  intent: revealing_opinion
+  text: What opinion do you hold about making pottery?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001014
+  item_id: 00000000-0000-4000-8000-000000000203
+  intent: personal_meaning
+  text: 'What does this mean to you: making pottery?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001015
+  item_id: 00000000-0000-4000-8000-000000000203
+  intent: reply_opening
+  text: What would you ask someone who enjoys making pottery?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001016
+  item_id: 00000000-0000-4000-8000-000000000204
+  intent: origin_story
+  text: How did you first get interested in landscape photography?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001017
+  item_id: 00000000-0000-4000-8000-000000000204
+  intent: memorable_experience
+  text: What memorable experience have you had with landscape photography?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001018
+  item_id: 00000000-0000-4000-8000-000000000204
+  intent: revealing_opinion
+  text: What opinion do you hold about landscape photography?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001019
+  item_id: 00000000-0000-4000-8000-000000000204
+  intent: personal_meaning
+  text: 'What does this mean to you: landscape photography?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001020
+  item_id: 00000000-0000-4000-8000-000000000204
+  intent: reply_opening
+  text: What would you ask someone who enjoys landscape photography?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001021
+  item_id: 00000000-0000-4000-8000-000000000205
+  intent: origin_story
+  text: How did you first get interested in film history?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001022
+  item_id: 00000000-0000-4000-8000-000000000205
+  intent: memorable_experience
+  text: What memorable experience have you had with film history?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001023
+  item_id: 00000000-0000-4000-8000-000000000205
+  intent: revealing_opinion
+  text: What opinion do you hold about film history?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001024
+  item_id: 00000000-0000-4000-8000-000000000205
+  intent: personal_meaning
+  text: 'What does this mean to you: film history?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001025
+  item_id: 00000000-0000-4000-8000-000000000205
+  intent: reply_opening
+  text: What would you ask someone who enjoys film history?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001026
+  item_id: 00000000-0000-4000-8000-000000000206
+  intent: origin_story
+  text: How did you first get interested in graphic design?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001027
+  item_id: 00000000-0000-4000-8000-000000000206
+  intent: memorable_experience
+  text: What memorable experience have you had with graphic design?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001028
+  item_id: 00000000-0000-4000-8000-000000000206
+  intent: revealing_opinion
+  text: What opinion do you hold about graphic design?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001029
+  item_id: 00000000-0000-4000-8000-000000000206
+  intent: personal_meaning
+  text: 'What does this mean to you: graphic design?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001030
+  item_id: 00000000-0000-4000-8000-000000000206
+  intent: reply_opening
+  text: What would you ask someone who enjoys graphic design?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001031
+  item_id: 00000000-0000-4000-8000-000000000207
+  intent: origin_story
+  text: How did you first get interested in trail running?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001032
+  item_id: 00000000-0000-4000-8000-000000000207
+  intent: memorable_experience
+  text: What memorable experience have you had with trail running?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001033
+  item_id: 00000000-0000-4000-8000-000000000207
+  intent: revealing_opinion
+  text: What opinion do you hold about trail running?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001034
+  item_id: 00000000-0000-4000-8000-000000000207
+  intent: personal_meaning
+  text: 'What does this mean to you: trail running?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001035
+  item_id: 00000000-0000-4000-8000-000000000207
+  intent: reply_opening
+  text: What would you ask someone who enjoys trail running?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001036
+  item_id: 00000000-0000-4000-8000-000000000208
+  intent: origin_story
+  text: How did you first get interested in rock climbing?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001037
+  item_id: 00000000-0000-4000-8000-000000000208
+  intent: memorable_experience
+  text: What memorable experience have you had with rock climbing?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001038
+  item_id: 00000000-0000-4000-8000-000000000208
+  intent: revealing_opinion
+  text: What opinion do you hold about rock climbing?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001039
+  item_id: 00000000-0000-4000-8000-000000000208
+  intent: personal_meaning
+  text: 'What does this mean to you: rock climbing?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001040
+  item_id: 00000000-0000-4000-8000-000000000208
+  intent: reply_opening
+  text: What would you ask someone who enjoys rock climbing?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001041
+  item_id: 00000000-0000-4000-8000-000000000209
+  intent: origin_story
+  text: How did you first get interested in kayaking?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001042
+  item_id: 00000000-0000-4000-8000-000000000209
+  intent: memorable_experience
+  text: What memorable experience have you had with kayaking?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001043
+  item_id: 00000000-0000-4000-8000-000000000209
+  intent: revealing_opinion
+  text: What opinion do you hold about kayaking?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001044
+  item_id: 00000000-0000-4000-8000-000000000209
+  intent: personal_meaning
+  text: 'What does this mean to you: kayaking?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001045
+  item_id: 00000000-0000-4000-8000-000000000209
+  intent: reply_opening
+  text: What would you ask someone who enjoys kayaking?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001046
+  item_id: 00000000-0000-4000-8000-000000000210
+  intent: origin_story
+  text: How did you first get interested in bird watching?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001047
+  item_id: 00000000-0000-4000-8000-000000000210
+  intent: memorable_experience
+  text: What memorable experience have you had with bird watching?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001048
+  item_id: 00000000-0000-4000-8000-000000000210
+  intent: revealing_opinion
+  text: What opinion do you hold about bird watching?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001049
+  item_id: 00000000-0000-4000-8000-000000000210
+  intent: personal_meaning
+  text: 'What does this mean to you: bird watching?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001050
+  item_id: 00000000-0000-4000-8000-000000000210
+  intent: reply_opening
+  text: What would you ask someone who enjoys bird watching?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001051
+  item_id: 00000000-0000-4000-8000-000000000211
+  intent: origin_story
+  text: How did you first get interested in native plants?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001052
+  item_id: 00000000-0000-4000-8000-000000000211
+  intent: memorable_experience
+  text: What memorable experience have you had with native plants?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001053
+  item_id: 00000000-0000-4000-8000-000000000211
+  intent: revealing_opinion
+  text: What opinion do you hold about native plants?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001054
+  item_id: 00000000-0000-4000-8000-000000000211
+  intent: personal_meaning
+  text: 'What does this mean to you: native plants?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001055
+  item_id: 00000000-0000-4000-8000-000000000211
+  intent: reply_opening
+  text: What would you ask someone who enjoys native plants?
+  position: 50
+- id: 00000000-0000-4000-8000-000000001056
+  item_id: 00000000-0000-4000-8000-000000000212
+  intent: origin_story
+  text: How did you first get interested in stargazing?
+  position: 10
+- id: 00000000-0000-4000-8000-000000001057
+  item_id: 00000000-0000-4000-8000-000000000212
+  intent: memorable_experience
+  text: What memorable experience have you had with stargazing?
+  position: 20
+- id: 00000000-0000-4000-8000-000000001058
+  item_id: 00000000-0000-4000-8000-000000000212
+  intent: revealing_opinion
+  text: What opinion do you hold about stargazing?
+  position: 30
+- id: 00000000-0000-4000-8000-000000001059
+  item_id: 00000000-0000-4000-8000-000000000212
+  intent: personal_meaning
+  text: 'What does this mean to you: stargazing?'
+  position: 40
+- id: 00000000-0000-4000-8000-000000001060
+  item_id: 00000000-0000-4000-8000-000000000212
+  intent: reply_opening
+  text: What would you ask someone who enjoys stargazing?
+  position: 50

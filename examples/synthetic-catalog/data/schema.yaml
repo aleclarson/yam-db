@@ -1,0 +1,98 @@
+formatVersion: 1
+tables:
+  categories:
+    fields:
+      id:
+        type: id
+      slug:
+        type: string
+      label:
+        type: string
+      active:
+        type: boolean
+      position:
+        type: integer
+    unique:
+      - - slug
+      - - position
+    orderBy:
+      - position
+  groupings:
+    fields:
+      id:
+        type: id
+      category_id:
+        type: id
+        references:
+          table: categories
+      slug:
+        type: string
+      label:
+        type: string
+      metadata:
+        type: json
+      position:
+        type: integer
+    unique:
+      - - category_id
+        - slug
+      - - category_id
+        - position
+    orderBy:
+      - category_id
+      - position
+  items:
+    fields:
+      id:
+        type: id
+      grouping_id:
+        type: id
+        references:
+          table: groupings
+      slug:
+        type: string
+      label:
+        type: string
+      active:
+        type: boolean
+      presentation:
+        type: json
+        nullable: true
+      position:
+        type: integer
+    unique:
+      - - grouping_id
+        - slug
+      - - grouping_id
+        - position
+    orderBy:
+      - grouping_id
+      - position
+  prompts:
+    fields:
+      id:
+        type: id
+      item_id:
+        type: id
+        references:
+          table: items
+      intent:
+        type: enum
+        values:
+          - origin_story
+          - memorable_experience
+          - revealing_opinion
+          - personal_meaning
+          - reply_opening
+      text:
+        type: string
+      position:
+        type: integer
+    unique:
+      - - item_id
+        - intent
+      - - item_id
+        - position
+    orderBy:
+      - item_id
+      - position

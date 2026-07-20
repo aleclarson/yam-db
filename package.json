@@ -7,6 +7,9 @@
     "type": "git",
     "url": "https://github.com/aleclarson/yam-db.git"
   },
+  "bin": {
+    "yam": "./dist/cli.mjs"
+  },
   "files": [
     "dist",
     "docs",
@@ -21,11 +24,15 @@
     "dev": "tsdown --sourcemap --watch",
     "build": "tsdown",
     "format": "oxfmt .",
-    "lint": "oxlint src",
+    "lint": "oxlint src test",
     "typecheck": "tsc --noEmit && tsc -p test --noEmit",
     "test": "vitest",
     "prepublishOnly": "pnpm build",
     "sync-agent-rules": "curl -fsSL https://gist.githubusercontent.com/aleclarson/4c80686b1c3e204a01cdbe82f8e2c084/raw/AGENTS.md -o AGENTS.md && git add AGENTS.md && git commit -m 'chore: sync agent rules'"
+  },
+  "dependencies": {
+    "@alloc/cmd-ts": "^0.16.0",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
@@ -36,6 +43,9 @@
     "tsnapi": "^1.0.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.10"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   },
   "packageManager": "pnpm@11.5.1"
 }

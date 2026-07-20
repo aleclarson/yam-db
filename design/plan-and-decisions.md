@@ -35,14 +35,14 @@ This offers the simplest true single-file atomic rename and cross-table review, 
 
 It could offer familiar APIs and database backends, but would enlarge the surface around features this product explicitly does not own. Reject for v1; keep the SDK catalog-specific and small.
 
-## AtMe proof-of-concept plan
+## Synthetic proof-of-concept plan
 
-Do not import the full production hierarchy initially. Build an isolated representative fixture in yam-db after the design gates are resolved; do not modify AtMe during the design phase.
+Generate an isolated representative fixture after the design gates are resolved. Do not import an application-specific production catalog.
 
 Use approximately:
 
-- 2 core-category analogues;
-- 4 behavioral-category analogues with many-to-one and affinity-style metadata represented generically;
+- 2 top-level categories;
+- 4 subcategories with many-to-one and weighted metadata represented generically;
 - 3 grouping levels or grouping records;
 - 12 concrete item analogues with explicit positions and renameable slugs;
 - 60 prompts (five intents per item), enough to compare single-file, per-parent, and fixed-bucket storage;
@@ -58,7 +58,7 @@ Proof steps:
 5. Compare prompt layouts by diff size, file count, query load time, and two-branch merge conflicts. Choose sharding explicitly; never auto-shard.
 6. Fault-inject every transaction step and prove either unchanged bytes or deterministic recovery.
 7. Create a deterministic export and a tiny throwaway Postgres-shaped materialization model (documentation or test fixture only until implementation is authorized) demonstrating release fingerprint and question revision traceability.
-8. Compare the export to AtMe's current lossy projection needs and document the future cutover/mapping plan without importing user data.
+8. Generate one intentionally lossy consumer projection and verify that it is reproducible from the canonical export.
 
 Success means the representative fixture exercises the hard relationships and review workflow, not that all 4,885 catalog records have moved.
 
@@ -71,8 +71,8 @@ This is the longer-term readiness plan for the full architecture and deliberatel
 - Decide supported Node/runtime baseline and verify the chosen `@alloc/cmd-ts` version and composition.
 - Prototype canonical YAML parsing/emission, comment limitations, duplicate-key diagnostics, and golden bytes.
 - Compare UUIDv7 and UUIDv4 using the identity criteria above.
-- Prototype SDK shapes A and B against the AtMe fixture, including dry-run and bulk mutation.
-- Prototype script-file and standard-input loading; decide whether TypeScript is supported directly and how imports resolve.
+- Prototype SDK shapes A and B against the synthetic fixture, including dry-run and bulk mutation.
+- Prototype automatic `export default function ({ db }) { … }` wrapping and document shell quoting/history limitations; do not design file, stdin, TypeScript, async, or user-authored module loading yet.
 - Define the minimal portable check language or explicitly defer checks beyond built-in constraints.
 - Prototype journal/backup recovery with injected crashes and document the exact guarantee.
 - Compare SQLite driver candidates and cold-rebuild cost.
@@ -85,7 +85,7 @@ This is the longer-term readiness plan for the full architecture and deliberatel
 - Freeze the six MVP command surfaces and cmd-ts help/argument behavior.
 - Freeze one SDK entry shape, transaction rules, security statement, and loader behavior.
 - Write conformance fixtures and acceptance tests as an implementation plan, including cross-platform and fault-injection cases.
-- Review the boundary with AtMe's materialization owner and confirm exact-question retention responsibilities.
+- Review the downstream materialization boundary and confirm exact-content retention responsibilities.
 
 ### Phase 2: implementation readiness review
 
@@ -100,15 +100,16 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 
 ### Fixed decisions
 
-| Decision                                                                             | Status                                                        |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Canonical human-reviewable YAML is durable state; SQLite is ephemeral.               | Fixed by product brief.                                       |
-| `.yamrc` is JSON and locates the data directory/project configuration.               | Fixed by product brief.                                       |
-| Root `schema.yaml` defines tables and storage.                                       | Fixed by product brief.                                       |
-| IDs are generated, content-independent, and immutable in normal mutation.            | Fixed by product brief.                                       |
-| Repository mutations validate and replace all affected YAML or recover to no change. | Fixed goal, with filesystem visibility limitation documented. |
-| CLI composition uses `cmd-ts` (`@alloc/cmd-ts` in the inspected local project).      | Fixed by product brief.                                       |
-| AtMe application/private user data remains in operational Postgres.                  | Fixed by product boundary.                                    |
+| Decision                                                                             | Status                                                          |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Canonical human-reviewable YAML is durable state; SQLite is ephemeral.               | Fixed by product brief.                                         |
+| `.yamrc` is JSON and locates the data directory/project configuration.               | Fixed by product brief.                                         |
+| Root `schema.yaml` defines tables and storage.                                       | Fixed by product brief.                                         |
+| IDs are generated, content-independent, and immutable in normal mutation.            | Fixed by product brief.                                         |
+| Repository mutations validate and replace all affected YAML or recover to no change. | Fixed goal, with filesystem visibility limitation documented.   |
+| CLI composition uses `cmd-ts` (`@alloc/cmd-ts` in the inspected local project).      | Fixed by product brief.                                         |
+| Operational/private application data remains outside yam-db.                         | Fixed by product boundary.                                      |
+| Exploratory `yam run` accepts one inline function body and wraps it automatically.   | Fixed for exploratory V1; file and stdin forms are unsupported. |
 
 ### Recommendations pending acceptance
 
@@ -116,7 +117,7 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | UUIDv7 default with UUIDv4 fallback.                                            | Standard Postgres-compatible identity and useful generation locality without content coupling. |
 | Version `schema.yaml` from v1.                                                  | Allows fail-closed format evolution.                                                           |
-| MVP commands: init, validate, run(path/stdin), query, export, fingerprint.      | Small coherent author/query/release loop.                                                      |
+| Eventual command areas: init, validate, run, query, export, fingerprint.        | Coherent author/query/release loop if the exploration succeeds.                                |
 | Callback transaction SDK is first prototype.                                    | Familiar and expressive while retaining one invariant boundary.                                |
 | Runtime schema types; optional generated TypeScript only later.                 | Avoid generated drift before value is proven.                                                  |
 | One file per table by default; explicit immutable-field sharding.               | Preserves simplicity and stable Git behavior.                                                  |
@@ -132,18 +133,18 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 3. Portable check-expression scope and null/unique edge semantics.
 4. Canonical string quoting, multiline policy, Unicode normalization, and YAML library behavior.
 5. Exact transaction journal, ignored location, rollback-versus-roll-forward recovery, fsync support, and error UX.
-6. Script runtime: supported Node version, JS/TS handling, module loading, SDK import/injection, stdin semantics, source maps, and subprocess versus same-process execution.
+6. Inline runtime details: supported Node version, generated-module evaluation, supplied bindings, error/exit behavior, and same-process versus subprocess execution. File/stdin/user-module/TypeScript/async loading is deferred.
 7. SDK shape and minimum read/mutation methods; whether SQL reads are available inside transactions.
 8. SQLite driver and whether MVP caching is worthwhile versus always rebuilding.
 9. Sharding choice for prompt-like tables and whether `byField` or fixed hash buckets ship first.
 10. Which schema elements contribute to catalog fingerprints, especially local projection indexes and descriptions.
 11. Git destructive-change approval mechanism and CI integration contract.
 12. Export envelope, record revision exposure, and compatibility/versioning policy.
-13. Postgres materializer ownership and AtMe's choice of question-revision versus release-snapshot references.
+13. Postgres materializer ownership and the consumer's choice of record-revision versus release-snapshot references.
 
 ### Deferred decisions
 
-- Inline code-string execution.
+- Script-file, standard-input, module, and TypeScript execution.
 - Cascade/set-null deletion, composite foreign keys, alternate-key references, decimals, bigint, binary, and unions.
 - Dedicated semantic diff, bulk CLI, rename, re-key, reshard, and import commands.
 - Optional type generation and IDE tooling.
@@ -179,7 +180,7 @@ An implementation is not MVP-complete until all of the following are demonstrate
 ### CLI and SDK
 
 - The cmd-ts command tree has tested help, invalid-argument diagnostics, mutually exclusive input handling, and stable operational failure categories.
-- `run` script and stdin behavior, security statement, loader/import rules, transaction lifetime, and exit semantics are documented and tested.
+- Inline `run` quoting, automatic default-function wrapper, supplied bindings, security statement, mutation lifetime, and exit semantics are documented and tested; file and stdin inputs are rejected.
 - The chosen SDK supports representative insert, bulk transform, update, delete, query/read, rollback, and dry-run workflows without exposing managed file writes.
 - `query` is demonstrably read-only even for malicious SQL input.
 
@@ -189,7 +190,7 @@ An implementation is not MVP-complete until all of the following are demonstrate
 - Queries return consistent results independent of cache reuse.
 - JSON export and SHA-256 fingerprint match golden fixtures across platforms and contain no timestamp, absolute path, or storage-layout dependence.
 - `export --check` detects a stale committed artifact without rewriting it.
-- The AtMe proof fixture materializes a release with immutable fingerprint and can recover the exact prompt revision associated with a simulated user answer.
+- The synthetic proof fixture materializes a release with an immutable fingerprint and can recover the exact content revision associated with a simulated downstream event.
 - Documentation states that yam-db indexes do not prescribe Postgres indexes and that operational/private data is outside the package.
 
 ## Review checkpoint

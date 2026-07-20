@@ -67,18 +67,18 @@ Use SHA-256 over a domain-separated canonical byte model, not raw YAML bytes. Th
 
 The hash input must include a format/domain prefix such as `yam-db/catalog/v1\0` so future canonicalization changes cannot collide by interpretation. Table and field names, nulls, scalar types, and boundaries must be unambiguous. A JSON-based canonical model is plausible but needs golden cross-platform tests.
 
-Each record revision is separately derived from its table name, `id`, and canonical field values. It is not stored in editable YAML unless a proven use requires it; exports may calculate it. A catalog fingerprint is content-addressed and changes whenever included schema or records change. A catalog release is an external immutable publication record such as `2026-08-interest-catalog` that references that fingerprint. A recommendation/model version separately records the catalog release(s) it used.
+Each record revision is separately derived from its table name, `id`, and canonical field values. It is not stored in editable YAML unless a proven use requires it; exports may calculate it. A catalog fingerprint is content-addressed and changes whenever included schema or records change. A catalog release is an external immutable publication record such as `catalog-2026-08` that references that fingerprint. A downstream model or application version separately records the catalog release(s) it used.
 
-### AtMe materialization and exact-question traceability
+### Downstream materialization and exact-content traceability
 
-AtMe can consume a verified export in a release job, then transactionally insert an immutable catalog-release row and upsert or insert versioned reference rows in Postgres. yam-db should not generate AtMe-specific DDL.
+A consumer can read a verified export in a release job, then transactionally insert an immutable catalog-release row and upsert or insert versioned reference rows in Postgres. yam-db should not generate application-specific DDL.
 
-When a prompt changes, its stable `id` stays the same but its record revision changes. User answers must reference the exact prompt content shown, not merely the latest row for that ID. Two sound downstream patterns are:
+When content changes, its stable `id` stays the same but its record revision changes. A downstream event that must retain exact historical meaning should reference the content version it used, not merely the latest row for that ID. Two sound downstream patterns are:
 
-1. Store `question_id` plus `question_revision`, backed by immutable question-version rows containing the prompt text.
-2. Store `question_id` plus `catalog_release_fingerprint`, and retain an immutable release-to-question snapshot that can recover the exact revision.
+1. Store `record_id` plus `record_revision`, backed by immutable version rows containing the historical content.
+2. Store `record_id` plus `catalog_release_fingerprint`, and retain an immutable release snapshot that can recover the exact revision.
 
-AtMe should select one based on query and retention needs. Mutating one current `questions` row in place and storing answers against only `question_id` is insufficient. User answers and operational recommendation data remain outside yam-db in all cases.
+The consumer should select one based on query and retention needs. Mutating one current row in place and retaining only its stable ID is insufficient when exact historical content matters. Operational and private application data remains outside yam-db in all cases.
 
 ## Failure modes and data-loss prevention
 

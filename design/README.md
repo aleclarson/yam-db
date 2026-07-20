@@ -18,7 +18,7 @@ Together these documents define one proposed architecture. Syntax examples are i
 
 yam-db should be a local tool for small-to-medium reference datasets whose durable source of truth is human-reviewable YAML in Git. It should provide a schema, stable generated identities, deterministic serialization, transactional mutations, validation, read-only SQL over an ephemeral SQLite projection, deterministic exports, and content fingerprints. It should not become an application database, migration system, synchronization service, or Postgres replacement.
 
-The broader architecture proposes six command areas for an eventual hardened release: `init`, `validate`, `run`, `query`, `export`, and `fingerprint`. The immediate exploratory V1 is intentionally smaller: `validate`, `query`, and JavaScript-file `run`, with one script invocation acting as one in-memory mutation unit. See the [minimal first-steps roadmap](./first-steps.md). Dedicated bulk, rename, diff, re-key, export, and hardening work should follow only if the basic workflow proves useful.
+The broader architecture proposes six command areas for an eventual hardened release: `init`, `validate`, `run`, `query`, `export`, and `fingerprint`. The immediate exploratory V1 is intentionally smaller: `validate`, `query`, and inline-JavaScript `run`, with one invocation acting as one in-memory mutation unit. `yam run` accepts one function-body string, automatically wraps it in `export default function ({ db }) { … }`, and invokes that function with the catalog context. File paths and standard input are not supported. See the [minimal first-steps roadmap](./first-steps.md). Dedicated bulk, rename, diff, re-key, export, and hardening work should follow only if the basic workflow proves useful.
 
 The highest-impact recommendations are:
 
@@ -38,8 +38,8 @@ This proposal is grounded in the following local state:
 
 - The yam-db repository currently contains package/build configuration and a minimal README, but no `src/` files or tests. `package.json` names `yam-db` version `0.0.0`, uses ESM, pnpm, TypeScript, tsdown, Vitest, oxfmt, oxlint, and tsnapi. This design set adds no runtime code, dependency, generated API snapshot, or scaffold.
 - The fixed CLI library is the neighboring `@alloc/cmd-ts` package at `/Users/alec/dev/alloc/cmd-ts`, currently version `0.16.0` with Node `>=20.18.0`. It composes a typed command tree with `subcommands`, `command`, positional/option/flag parsers, generated help, and testable `parse`/`dryRun`/`runSafely` runners. The executable boundary uses `run(binary(cli), process.argv)`. Catch-all parsers such as `rest` and `restPositionals` must be registered last. Handler exceptions need application-level error handling. These are observations, not a decision that yam-db must keep this exact local version.
-- The AtMe inventory at `/Users/alec/.codex/worktrees/5746/atme/docs/interest-domain-data-inventory.md` describes 15 macro personas, 60 behavioral personas, 130 grouping concepts, 780 concrete interests, and 3,900 prompts. The full hierarchy is the only full-fidelity source. A lossy runtime projection is committed and equality-tested but has no checked-in generator. IDs, names, descriptions, ordering, localized copy, affinity data, and image joins are duplicated across files. Prompts have unique IDs and five intents per interest but no application validation or runtime consumer today.
-- AtMe currently persists only user persona selections. Interest decisions and question answers are not catalog data and must remain in private operational storage.
+- The motivating shape is a low-megabyte catalog with thousands of related records, presentation metadata, explicit ordering, and derived consumer projections. Synthetic proof data will model those pressures without importing an application-specific catalog.
+- Operational and private application data is not catalog data and remains outside yam-db.
 
 Assumptions for this proposal:
 
@@ -60,7 +60,7 @@ yam-db occupies the narrow space between them:
 
 > A Git-native catalog authoring system in which canonical YAML is durable state, a schema defines portable invariants, local tooling performs safe mutations and queries, and deterministic exports feed downstream systems.
 
-Generic primitives are tables, records, immutable IDs, scalar values, constraints, foreign keys, explicit order, physical sharding, transactions, queries, exports, fingerprints, and semantic changes. Personas, interests, question intents, affinity maps, localized labels, and prompt ownership are AtMe examples, not built-in concepts.
+Generic primitives are tables, records, immutable IDs, scalar values, constraints, foreign keys, explicit order, physical sharding, transactions, queries, exports, fingerprints, and semantic changes. Categories, items, localized labels, prompts, and other domain records are examples, not built-in concepts.
 
 ### Non-goals for v1
 

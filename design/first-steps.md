@@ -9,7 +9,7 @@ Last reviewed: 2026-07-20
 
 Find the simplest useful shape for inspecting, querying, and changing a Git-tracked YAML catalog. V1 is an exploration, not a production-ready professional tool. It should optimize for a short implementation, a small mental model, and fast learning.
 
-Git is the recovery mechanism during this phase. Catalog fixtures and early AtMe proof data must be committed before experiments, so an incorrect write can be inspected and reverted. Do not import the full AtMe catalog or make yam-db the only copy of valuable data until the identity and serialization contracts have settled.
+Git is the recovery mechanism during this phase. Generate synthetic proof data and commit it before experiments, so an incorrect write can be inspected and reverted. Do not make yam-db the only copy of valuable data until the identity and serialization contracts have settled.
 
 ## Working principles
 
@@ -20,7 +20,7 @@ Git is the recovery mechanism during this phase. Catalog fixtures and early AtMe
 - Use one file per table. Do not implement sharding until a real conflict or file-size problem appears.
 - Rebuild SQLite on demand. Do not implement cache invalidation.
 - Treat one script invocation as one mutation unit. Do not expose nested or multi-transaction behavior.
-- Support JavaScript script files first. Add TypeScript and stdin only after the SDK shape feels useful.
+- Support one inline JavaScript string only. Do not load a file or standard input.
 - Treat exact CLI, schema, and SDK syntax as experimental until the proof catalog has gone through several edits.
 - Preserve the cheap, defining invariants: generated IDs, read-only SQL, validation before serialization, deterministic output, and managed paths staying inside the catalog directory.
 
@@ -34,13 +34,13 @@ YAML files -> validate -> query -> scripted mutation -> deterministic YAML diff
 
 It needs only three commands:
 
-| Command                | Pre-alpha behavior                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `yam validate`         | Load `.yamrc`, `schema.yaml`, and one YAML file per table; report schema, type, uniqueness, and foreign-key errors.                                                             |
-| `yam query <sql>`      | Rebuild an in-memory or temporary SQLite projection and execute one read-only query.                                                                                            |
-| `yam run ./script.mjs` | Load a trusted JavaScript module, expose the experimental catalog API, apply one in-memory change set, validate the result, and rewrite affected table files deterministically. |
+| Command            | Pre-alpha behavior                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yam validate`     | Load `.yamrc`, `schema.yaml`, and one YAML file per table; report schema, type, uniqueness, and foreign-key errors.                                                                             |
+| `yam query <sql>`  | Rebuild an in-memory or temporary SQLite projection and execute one read-only query.                                                                                                            |
+| `yam run '<code>'` | Wrap one trusted function-body string in `export default function ({ db }) { … }`, invoke it with the catalog context, validate the result, and rewrite affected table files deterministically. |
 
-Create `.yamrc`, `schema.yaml`, and proof data manually at first. `yam init`, stdin execution, inline code, export commands, and fingerprint commands should wait until the core loop is demonstrably useful.
+Create `.yamrc`, `schema.yaml`, and proof data manually at first. `yam init`, script files, standard input, TypeScript, export commands, and fingerprint commands should wait until the core loop is demonstrably useful.
 
 ### Minimal schema surface
 
@@ -59,25 +59,33 @@ Defaults, dates, timestamps, portable check expressions, cascades, alternate-key
 
 ### Minimal mutation API
 
-Treat the script itself as the unit of work. An explicit `transaction` API does not earn its place in the first experiment:
+Treat the inline string as the unit of work. The user supplies only the function body. yam-db constructs and invokes this module shape automatically:
 
 ```js
 export default function ({ db }) {
-  const item = db.table('items').insert({
-    category_id: '...',
-    slug: 'playing-piano',
-    label: 'Playing piano',
-    position: 10,
-    presentation: null,
-  })
-
-  db.table('prompts').insert({
-    item_id: item.id,
-    intent: 'origin_story',
-    text: 'How did you first get interested in playing piano?',
-    position: 10,
-  })
+  // inline code is inserted here
 }
+```
+
+The exploratory wrapper is synchronous; async execution does not earn its place until the API needs it. An explicit `transaction` API does not earn its place either:
+
+```sh
+yam run '
+const item = db.table("items").insert({
+  category_id: "...",
+  slug: "playing-piano",
+  label: "Playing piano",
+  position: 10,
+  presentation: null,
+})
+
+db.table("prompts").insert({
+  item_id: item.id,
+  intent: "origin_story",
+  text: "How did you first get interested in playing piano?",
+  position: 10,
+})
+'
 ```
 
 The initial table API can be limited to `all`, `get`, `insert`, `update`, and `delete`. Runtime validation is sufficient; do not generate TypeScript types yet. If the script returns normally, validate and write its in-memory result. If it throws, write nothing. This is enough transaction behavior for the exploration.
@@ -89,7 +97,7 @@ The initial table API can be limited to `all`, `get`, `insert`, `update`, and `d
 - Create a disposable generic fixture with 2 categories, 4 groupings, 12 items, and 60 prompts.
 - Write the smallest proposed `.yamrc` and `schema.yaml` that describe it.
 - Choose a YAML parser/emitter based on duplicate-key handling, deterministic output, and usable diagnostics.
-- Use UUIDv4 from the platform during the spike if it avoids a dependency; decide the permanent ID format before importing real AtMe data.
+- Use UUIDv4 from the platform during the spike if it avoids a dependency; decide the permanent ID format before managing real catalog data.
 
 Exit condition: one process can load the fixture into a normalized in-memory catalog and emit stable YAML twice without a second diff.
 
@@ -113,7 +121,8 @@ Exit condition: joins across categories, items, and prompts answer questions tha
 
 ### 4. Scripted mutation and workflow trial
 
-- Load one trusted `.mjs` script path.
+- Accept one required inline-code positional argument and reject extra positionals.
+- Wrap the string in `export default function ({ db }) { … }`, evaluate the generated module, and invoke its default export with the experimental `db` binding.
 - Expose the minimal table API on one in-memory catalog.
 - Generate IDs on insert and reject supplied or updated IDs.
 - Validate the complete in-memory result before writing deterministic YAML.
@@ -125,7 +134,7 @@ Exit condition: joins across categories, items, and prompts answer questions tha
 
 Exit condition: a throwaway script can complete the representative edits, and the team can say whether yam-db is materially better than editing the YAML directly.
 
-Stop V1 here. Export, fingerprinting, Postgres materialization, TypeScript execution, stdin, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful.
+Stop V1 here. Export, fingerprinting, Postgres materialization, TypeScript execution, script files, standard input, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful.
 
 ## Safety and hardening deliberately deferred
 
@@ -145,7 +154,8 @@ Defer all of the following until the core loop proves valuable or real usage dem
 - SQLite caching and cache invalidation;
 - TypeScript generation and generated clients;
 - sandboxing, subprocess isolation, or execution of untrusted scripts;
-- inline code strings and shell-history mitigations;
+- script-file and standard-input loading, module imports, and source maps;
+- shell-history and quoting mitigations beyond clearly documenting that inline code is passed through the user's shell;
 - deterministic export and catalog fingerprint commands;
 - Postgres migrations or production index recommendations;
 - cross-platform crash guarantees and exhaustive fault injection.
@@ -170,7 +180,7 @@ Avoid broad platform matrices, recovery fault injection, performance suites, API
 
 After the workflow trial, stop and review the evidence. Continue only if scripted catalog edits and SQL queries are clearly easier to use and review than ad hoc YAML/JSON changes. At that point, choose at most one next investment from observed pressure:
 
-1. TypeScript/stdin ergonomics for agents;
+1. TypeScript, script-file, or standard-input ergonomics for agents;
 2. export and downstream materialization;
 3. sharding for Git contention;
 4. durability and concurrency hardening;

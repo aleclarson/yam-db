@@ -42,7 +42,7 @@ Validation covers the schema, values, UUIDv4 IDs, uniqueness, references, and re
 
 ## Inspect
 
-Use `yam run` with ordinary JavaScript. `all()` and `get(id)` return isolated record copies, so reads cannot mutate the catalog accidentally. Return any JSON-serializable value to print it as formatted JSON.
+Use `yam run` with ordinary JavaScript. `all()` and `get(id)` return isolated record copies, so reads cannot mutate the catalog accidentally. Return any JSON-serializable value to print it as YAML.
 
 ```sh
 yam run '
@@ -56,6 +56,12 @@ const counts = items.map(item => ({
 
 return counts
 '
+```
+
+Pass `--json` to print the returned data as formatted JSON instead:
+
+```sh
+yam run --json 'return db.table("items").all()'
 ```
 
 Returning `undefined` prints nothing. Read-only runs do not rewrite YAML or print a mutation summary. Scripts may still use `console.log` for incidental output.

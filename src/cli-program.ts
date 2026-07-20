@@ -1,4 +1,4 @@
-import { command, positional, subcommands } from '@alloc/cmd-ts'
+import { command, flag, positional, subcommands } from '@alloc/cmd-ts'
 import { loadCatalog } from './catalog.js'
 import { runInlineMutation } from './mutation.js'
 
@@ -37,9 +37,17 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
         displayName: 'code',
         description: 'a synchronous JavaScript function body',
       }),
+      json: flag({
+        long: 'json',
+        description: 'print returned data as JSON instead of YAML',
+      }),
     },
-    async handler({ code }) {
-      const { output, summary } = await runInlineMutation(environment.cwd(), code)
+    async handler({ code, json }) {
+      const { output, summary } = await runInlineMutation(
+        environment.cwd(),
+        code,
+        json ? 'json' : 'yaml',
+      )
       if (output !== undefined) environment.write(output)
       if (summary.inserted + summary.updated + summary.deleted > 0) {
         environment.write(

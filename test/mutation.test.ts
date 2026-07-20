@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { dryRun } from '@alloc/cmd-ts'
+import { parse as parseYaml } from 'yaml'
 import { loadCatalog } from '../src/catalog.js'
 import { createCli } from '../src/cli-program.js'
 import { applyInlineMutation, runInlineMutation } from '../src/mutation.js'
@@ -234,7 +235,7 @@ describe('inline mutations', () => {
     expect(output).toEqual([])
   })
 
-  test('prints a returned value as formatted JSON', async () => {
+  test('prints a returned value as YAML by default', async () => {
     const output: string[] = []
     const result = await dryRun(
       createCli({ cwd: () => fixtureRoot, write: (text) => output.push(text) }),
@@ -242,7 +243,18 @@ describe('inline mutations', () => {
     )
 
     expect(result._tag).toBe('ok')
-    expect(output).toEqual(['[\n  "playing-piano",\n  "writing-fiction"\n]'])
+    expect(output).toEqual(['- playing-piano\n- writing-fiction'])
+  })
+
+  test('prints a returned value as JSON with --json', async () => {
+    const output: string[] = []
+    const result = await dryRun(
+      createCli({ cwd: () => fixtureRoot, write: (text) => output.push(text) }),
+      ['run', '--json', 'return { itemCount: db.table("items").all().length }'],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(output).toEqual(['{\n  "itemCount": 12\n}'])
   })
 
   test('prints returned data before a mutation summary', async () => {
@@ -257,7 +269,7 @@ describe('inline mutations', () => {
     )
 
     expect(result._tag).toBe('ok')
-    expect(JSON.parse(output[0]!)).toMatchObject({ id: pianoId, label: 'Piano performance' })
+    expect(parseYaml(output[0]!)).toMatchObject({ id: pianoId, label: 'Piano performance' })
     expect(output[1]).toBe('Inserted 0, updated 1, deleted 0')
   })
 
@@ -270,7 +282,7 @@ describe('inline mutations', () => {
         root,
         `db.table("items").update("${pianoId}", { label: "Changed" }); return 1n`,
       ),
-    ).rejects.toThrow(/could not be serialized as JSON/)
+    ).rejects.toThrow(/could not be serialized/)
     expect(readTable(root, 'items')).toBe(before)
   })
 })

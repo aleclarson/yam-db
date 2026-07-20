@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { stringify } from 'yaml'
 import {
   CatalogError,
   type Catalog,
@@ -27,6 +28,8 @@ export interface InlineRunResult {
   summary: MutationSummary
   output: string | undefined
 }
+
+export type ReturnFormat = 'yaml' | 'json'
 
 interface TableApi {
   all(): CatalogRecord[]
@@ -81,22 +84,26 @@ export async function applyInlineMutation(catalog: Catalog, code: string): Promi
 export async function runInlineMutation(
   startDirectory: string,
   code: string,
+  returnFormat: ReturnFormat = 'yaml',
 ): Promise<InlineRunResult> {
   const result = await applyInlineMutation(loadCatalog(startDirectory), code)
-  const output = serializeReturnValue(result.returnValue)
+  const output = serializeReturnValue(result.returnValue, returnFormat)
   writeCatalogTables(result.catalog, result.affectedTables)
   return { summary: result.summary, output }
 }
 
-function serializeReturnValue(value: unknown): string | undefined {
+function serializeReturnValue(value: unknown, format: ReturnFormat): string | undefined {
   if (value === undefined) return undefined
 
   try {
-    const output = JSON.stringify(value, null, 2)
-    if (output === undefined) throw new TypeError('value has no JSON representation')
-    return output
+    const json = JSON.stringify(value)
+    if (json === undefined) throw new TypeError('value has no JSON representation')
+    const normalizedValue: unknown = JSON.parse(json)
+    return format === 'json'
+      ? JSON.stringify(normalizedValue, null, 2)
+      : stringify(normalizedValue, { indent: 2, lineWidth: 0 }).trimEnd()
   } catch (error) {
-    throw new CatalogError('Inline script return value could not be serialized as JSON', [
+    throw new CatalogError('Inline script return value could not be serialized', [
       error instanceof Error ? error.message : String(error),
     ])
   }

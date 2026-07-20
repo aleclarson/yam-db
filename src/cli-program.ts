@@ -1,5 +1,6 @@
-import { command, subcommands } from '@alloc/cmd-ts'
+import { command, positional, subcommands } from '@alloc/cmd-ts'
 import { loadCatalog } from './catalog.js'
+import { queryCatalog } from './query.js'
 
 export interface CliEnvironment {
   cwd: () => string
@@ -28,10 +29,22 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
     },
   })
 
+  const query = command({
+    name: 'query',
+    description: 'Query the current catalog with read-only SQL',
+    args: {
+      sql: positional({ displayName: 'sql', description: 'one read-only SQL statement' }),
+    },
+    handler({ sql }) {
+      const rows = queryCatalog(loadCatalog(environment.cwd()), sql)
+      environment.write(JSON.stringify(rows, null, 2))
+    },
+  })
+
   return subcommands({
     name: 'yam',
     version: '0.0.0',
     description: 'Query and edit Git-tracked YAML catalogs',
-    cmds: { validate },
+    cmds: { validate, query },
   })
 }

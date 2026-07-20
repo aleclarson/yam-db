@@ -1,5 +1,5 @@
-packages:
-  - .
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - "@alloc/cmd-ts"
 allowBuilds:
   esbuild: true

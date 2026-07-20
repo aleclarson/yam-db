@@ -31,7 +31,7 @@
     "sync-agent-rules": "curl -fsSL https://gist.githubusercontent.com/aleclarson/4c80686b1c3e204a01cdbe82f8e2c084/raw/AGENTS.md -o AGENTS.md && git add AGENTS.md && git commit -m 'chore: sync agent rules'"
   },
   "dependencies": {
-    "@alloc/cmd-ts": "^0.16.0",
+    "@alloc/cmd-ts": "^0.17.0",
     "yaml": "^2.9.0"
   },
   "devDependencies": {

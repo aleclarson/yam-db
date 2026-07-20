@@ -5,6 +5,8 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
+Exploratory V1 implements the inline-only synchronous wrapper, the five-method table API, fresh in-memory SQLite queries, and the three commands documented in the repository [README](../README.md). Callback transactions, stdin/file loading, caching, exports, and the broader command matrix remain later proposals.
+
 ## Mutation and SDK boundary
 
 ### Required behavioral contract

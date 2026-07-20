@@ -1,9 +1,21 @@
 # Minimal pre-alpha first steps
 
-Status: proposed exploration roadmap
+Status: exploratory V1 implemented
 Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
+
+## Implementation outcome
+
+The V1 loop is implemented with Node.js 22.13+, `@alloc/cmd-ts`, `yaml`, and built-in `node:sqlite`:
+
+- `yam validate` validates the YAML catalog independently of SQLite.
+- `yam query '<sql>'` rebuilds an in-memory projection, rejects non-read-only or additional statements, and prints a JSON array.
+- `yam run '<code>'` applies the automatic synchronous default-function wrapper and exposes `all`, `get`, `insert`, `update`, and `delete`.
+- The experimental format is frozen by the [synthetic catalog](../examples/synthetic-catalog), containing 2 categories, 4 groupings, 12 items, and 60 prompts.
+- Automated and manual workflow trials cover deterministic round-trips, relational joins, multi-table inserts, presentation edits, ordering changes, slug renames, generated IDs, restricted deletion, and validation-before-write.
+
+The trial confirmed that the three-command loop works without adding init, file/stdin scripts, TypeScript execution, sharding, caching, exports, or production hardening. The remaining sections preserve the roadmap and stopping criteria that produced this implementation.
 
 ## Goal
 

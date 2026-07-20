@@ -1,6 +1,6 @@
 # yam-db design overview
 
-Status: design proposal; not an implementation specification
+Status: broader design proposal with an implemented exploratory V1
 Audience: package maintainers, catalog owners, reviewers, and downstream consumers
 Last reviewed: 2026-07-20
 
@@ -13,6 +13,8 @@ This design is organized as a review set:
 - [Alternatives, proof of concept, plan, decisions, and acceptance](./plan-and-decisions.md)
 
 Together these documents define one proposed architecture. Syntax examples are illustrative unless a decision is explicitly marked fixed. The first-steps roadmap intentionally defers much of the eventual hardening so the core workflow can be tested quickly against disposable Git-tracked data.
+
+The exploratory three-command V1 is implemented. Its current observable contract is documented in the repository [README](../README.md) and executable [synthetic catalog](../examples/synthetic-catalog); longer-term proposals in this design set do not override that behavior.
 
 ## Executive summary
 
@@ -36,7 +38,7 @@ Several details must be prototyped before the broader contract is finalized: SDK
 
 This proposal is grounded in the following local state:
 
-- The yam-db repository currently contains package/build configuration and a minimal README, but no `src/` files or tests. `package.json` names `yam-db` version `0.0.0`, uses ESM, pnpm, TypeScript, tsdown, Vitest, oxfmt, oxlint, and tsnapi. This design set adds no runtime code, dependency, generated API snapshot, or scaffold.
+- The yam-db repository now contains the exploratory `validate`, `query`, and inline `run` implementation, focused tests, and a 78-record synthetic catalog. `package.json` names `yam-db` version `0.0.0`, uses ESM, pnpm, TypeScript, tsdown, Vitest, oxfmt, oxlint, and tsnapi.
 - The fixed CLI library is the neighboring `@alloc/cmd-ts` package at `/Users/alec/dev/alloc/cmd-ts`, currently version `0.16.0` with Node `>=20.18.0`. It composes a typed command tree with `subcommands`, `command`, positional/option/flag parsers, generated help, and testable `parse`/`dryRun`/`runSafely` runners. The executable boundary uses `run(binary(cli), process.argv)`. Catch-all parsers such as `rest` and `restPositionals` must be registered last. Handler exceptions need application-level error handling. These are observations, not a decision that yam-db must keep this exact local version.
 - The motivating shape is a low-megabyte catalog with thousands of related records, presentation metadata, explicit ordering, and derived consumer projections. Synthetic proof data will model those pressures without importing an application-specific catalog.
 - Operational and private application data is not catalog data and remains outside yam-db.

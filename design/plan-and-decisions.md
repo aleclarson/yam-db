@@ -5,6 +5,8 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
+The minimal synthetic proof catalog and three-command exploratory V1 are now implemented. The remaining readiness phases and acceptance criteria apply only if the project proceeds toward the broader architecture.
+
 ## Alternatives considered
 
 ### Plain YAML plus ad hoc scripts

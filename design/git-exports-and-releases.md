@@ -5,6 +5,8 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
+This document describes post-V1 directions. Exploratory V1 relies on ordinary Git diffs and intentionally does not implement Git-aware checks, export, fingerprint, release, or downstream materialization commands.
+
 ## Git and CI model
 
 Minimal diffs come from canonical field/record ordering, explicit positions, immutable content-independent IDs, targeted rewrite of affected files, stable sharding, and no committed projection cache. Large array reordering must not be used to express a single insertion; use position values with gaps and a deliberate rebalance operation only when needed.

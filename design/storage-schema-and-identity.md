@@ -5,6 +5,8 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
+Exploratory V1 uses the smaller format captured by the [synthetic catalog](../examples/synthetic-catalog): `.yamrc` contains only `formatVersion` and `dataDirectory`, `schema.yaml` declares logical tables, and each table is stored beside it as `<table>.yaml`. Storage configuration, sharding, and alternative ID strategies below remain later proposals; V1 generates UUIDv4 IDs.
+
 ## Proposed on-disk model
 
 The following layout is illustrative. Names and syntax are proposals to prototype, not frozen contracts.

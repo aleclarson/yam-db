@@ -5,7 +5,7 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
-Exploratory V1 implements the inline-only synchronous wrapper, the five-method table API, fresh in-memory SQLite queries, and the three commands documented in the repository [README](../README.md). Callback transactions, stdin/file loading, caching, exports, and the broader command matrix remain later proposals.
+Exploratory V1 implements the inline-only synchronous wrapper, the five-method table API for both reads and mutations, and the two commands documented in the repository [README](../README.md). SQLite, SQL, a dedicated query command, callback transactions, stdin/file loading, caching, exports, and the broader command matrix remain later proposals.
 
 ## Mutation and SDK boundary
 
@@ -48,7 +48,7 @@ export default defineYamScript(async ({ db }) => {
 
 Advantages: familiar, explicit transaction lifetime, easy to compose arbitrary workflows, generated IDs flow naturally, and mutation invariants remain centralized. Drawbacks: table and record types are runtime-driven unless code is generated; callbacks can accidentally retain transaction objects; query and mutation APIs can grow into an ORM; inline/standard-input code needs an injected import or wrapper.
 
-This is the recommended direction to prototype, with a deliberately small table API (`get`, `find`, `insert`, `update`, `delete`) and optional read-only SQL. It is a direction, not a settled SDK.
+This is the recommended direction to prototype, with a deliberately small table API (`all`, `get`, `insert`, `update`, `delete`). SQL is deferred unless ordinary JavaScript reads prove inadequate. It is a direction, not a settled SDK.
 
 ### Shape B: declarative operation plan
 
@@ -96,9 +96,9 @@ File paths, standard input, user-authored module exports, TypeScript, async exec
 
 The package should not expose a managed-filesystem handle through its SDK. That reduces accidental invariant bypass, but it is not a security boundary against trusted arbitrary code.
 
-## Ephemeral SQLite projection
+## Deferred SQLite projection
 
-SQLite exists for convenient relational reads, joins, sorting, and validation acceleration. YAML remains authoritative.
+SQLite was implemented briefly, then removed from exploratory V1 in favor of ordinary JavaScript through `yam run`. The following remains only a possible later direction if real workflows demonstrate that in-memory JavaScript queries are inadequate. YAML would remain authoritative.
 
 Recommended lifecycle:
 
@@ -178,7 +178,7 @@ Exact flags below are proposals. They should be tested through cmd-ts help and p
 | MVP      | `yam init`                                  | Create `.yamrc`, data directory, `schema.yaml`, and ignore entries only when targets do not exist; refuse overwrite; no domain sample by default.                                                     | Establishes a valid, discoverable project safely.                                         |
 | MVP      | `yam validate`                              | Parse all managed files, validate schema/data/storage, detect recovery journals, check canonical bytes; optional `--base <git-ref>` classifies identity/schema changes; check mode is noninteractive. | Core correctness and CI entrypoint.                                                       |
 | MVP      | `yam run '<code>'`                          | Automatically wrap one trusted function body in `export default function ({ db }) { … }` and invoke it. File paths and standard input are unsupported.                                                | The generic mutation surface stays small without user-facing script loading.              |
-| MVP      | `yam query <sql>` / `--stdin`               | Build/reuse a verified ephemeral projection and run read-only SQL; deterministic machine-readable output option.                                                                                      | SQL is materially better for ad hoc relational reads than inventing query commands.       |
+| Deferred | `yam query <sql>` / `--stdin`               | Consider an ephemeral projection only if inline JavaScript reads prove inadequate.                                                                                                                    | A separate SQL surface does not earn its complexity in exploratory V1.                    |
 | MVP      | `yam export`                                | Write deterministic versioned JSON to stdout/file; `--check <file>` verifies a committed artifact without rewriting.                                                                                  | Defines the downstream boundary and eliminates hand-maintained projections.               |
 | MVP      | `yam fingerprint`                           | Print only the catalog fingerprint by default, with optional structured output.                                                                                                                       | Easy release/CI composition and no need to parse an export.                               |
 | Later    | `yam diff --base <git-ref>`                 | Detailed semantic report independent of validation policy.                                                                                                                                            | Earns a command when report depth exceeds `validate --base`.                              |

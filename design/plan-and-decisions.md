@@ -5,7 +5,7 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
-The minimal synthetic proof catalog and three-command exploratory V1 are now implemented. The remaining readiness phases and acceptance criteria apply only if the project proceeds toward the broader architecture.
+The minimal synthetic proof catalog and two-command exploratory V1 are now implemented. A briefly implemented SQLite query command was removed so `yam run` remains the sole read/mutation surface. The remaining readiness phases and acceptance criteria apply only if the project proceeds toward the broader architecture.
 
 ## Alternatives considered
 
@@ -119,7 +119,7 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | UUIDv7 default with UUIDv4 fallback.                                            | Standard Postgres-compatible identity and useful generation locality without content coupling. |
 | Version `schema.yaml` from v1.                                                  | Allows fail-closed format evolution.                                                           |
-| Eventual command areas: init, validate, run, query, export, fingerprint.        | Coherent author/query/release loop if the exploration succeeds.                                |
+| Eventual command areas: init, validate, run, export, fingerprint.               | Coherent author/release loop if the exploration succeeds; a query command remains deferred.    |
 | Callback transaction SDK is first prototype.                                    | Familiar and expressive while retaining one invariant boundary.                                |
 | Runtime schema types; optional generated TypeScript only later.                 | Avoid generated drift before value is proven.                                                  |
 | One file per table by default; explicit immutable-field sharding.               | Preserves simplicity and stable Git behavior.                                                  |

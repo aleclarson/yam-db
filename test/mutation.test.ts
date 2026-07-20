@@ -14,6 +14,31 @@ const creativePracticeId = '00000000-0000-4000-8000-000000000101'
 const artsId = '00000000-0000-4000-8000-000000000001'
 
 describe('inline mutations', () => {
+  test('queries related records with ordinary JavaScript without writing', async () => {
+    const root = copyFixture()
+    const before = readTable(root, 'items')
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    const summary = await runInlineMutation(
+      root,
+      `
+        const items = db.table("items").all()
+        const prompts = db.table("prompts").all()
+        const counts = items.map(item => ({
+          slug: item.slug,
+          prompt_count: prompts.filter(prompt => prompt.item_id === item.id).length,
+        }))
+        console.log(JSON.stringify(counts))
+      `,
+    )
+
+    expect(summary).toEqual({ inserted: 0, updated: 0, deleted: 0 })
+    expect(JSON.parse(log.mock.calls[0]![0])).toHaveLength(12)
+    expect(JSON.parse(log.mock.calls[0]![0])[0]).toEqual({ slug: 'playing-piano', prompt_count: 5 })
+    expect(readTable(root, 'items')).toBe(before)
+    log.mockRestore()
+  })
+
   test('automatically wraps a synchronous function body and provides isolated reads', async () => {
     const original = loadCatalog(fixtureRoot)
     const result = await applyInlineMutation(
@@ -190,6 +215,17 @@ describe('inline mutations', () => {
     expect(
       loadCatalog(root).tables.items!.records.find((record) => record.id === pianoId)!.label,
     ).toBe('Piano performance')
+  })
+
+  test('does not print a mutation summary for a read-only run', async () => {
+    const output: string[] = []
+    const result = await dryRun(
+      createCli({ cwd: () => fixtureRoot, write: (text) => output.push(text) }),
+      ['run', 'db.table("items").all()'],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(output).toEqual([])
   })
 })
 

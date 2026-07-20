@@ -7,15 +7,14 @@ Last reviewed: 2026-07-20
 
 ## Implementation outcome
 
-The V1 loop is implemented with Node.js 22.13+, `@alloc/cmd-ts`, `yaml`, and built-in `node:sqlite`:
+The V1 loop is implemented with Node.js 20.18+, `@alloc/cmd-ts`, and `yaml`:
 
-- `yam validate` validates the YAML catalog independently of SQLite.
-- `yam query '<sql>'` rebuilds an in-memory projection, rejects non-read-only or additional statements, and prints a JSON array.
-- `yam run '<code>'` applies the automatic synchronous default-function wrapper and exposes `all`, `get`, `insert`, `update`, and `delete`.
+- `yam validate` validates the YAML catalog.
+- `yam run '<code>'` applies the automatic synchronous default-function wrapper and exposes `all`, `get`, `insert`, `update`, and `delete` for both reads and mutations.
 - The experimental format is frozen by the [synthetic catalog](../examples/synthetic-catalog), containing 2 categories, 4 groupings, 12 items, and 60 prompts.
 - Automated and manual workflow trials cover deterministic round-trips, relational joins, multi-table inserts, presentation edits, ordering changes, slug renames, generated IDs, restricted deletion, and validation-before-write.
 
-The trial confirmed that the three-command loop works without adding init, file/stdin scripts, TypeScript execution, sharding, caching, exports, or production hardening. The remaining sections preserve the roadmap and stopping criteria that produced this implementation.
+The trial confirmed that the two-command loop works without adding a query command, SQLite, init, file/stdin scripts, TypeScript execution, sharding, caching, exports, or production hardening. The remaining sections preserve the roadmap and stopping criteria that produced this implementation.
 
 ## Goal
 
@@ -28,29 +27,28 @@ Git is the recovery mechanism during this phase. Generate synthetic proof data a
 - Build one thin vertical slice before designing every schema feature.
 - Prefer fewer concepts even when that means repeating work or replacing code later.
 - Prefer obvious, replaceable implementation choices over extensible frameworks.
-- Keep YAML as the only durable input and SQLite as a disposable projection.
+- Keep YAML as the only durable catalog representation.
 - Use one file per table. Do not implement sharding until a real conflict or file-size problem appears.
-- Rebuild SQLite on demand. Do not implement cache invalidation.
+- Use ordinary JavaScript over in-memory records for queries.
 - Treat one script invocation as one mutation unit. Do not expose nested or multi-transaction behavior.
 - Support one inline JavaScript string only. Do not load a file or standard input.
 - Treat exact CLI, schema, and SDK syntax as experimental until the proof catalog has gone through several edits.
-- Preserve the cheap, defining invariants: generated IDs, read-only SQL, validation before serialization, deterministic output, and managed paths staying inside the catalog directory.
+- Preserve the cheap, defining invariants: generated IDs, isolated read values, validation before serialization, deterministic output, and managed paths staying inside the catalog directory.
 
 ## First usable slice
 
 The first slice should support this loop:
 
 ```text
-YAML files -> validate -> query -> scripted mutation -> deterministic YAML diff
+YAML files -> validate -> inline read or mutation -> deterministic YAML diff
 ```
 
-It needs only three commands:
+It needs only two commands:
 
-| Command            | Pre-alpha behavior                                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `yam validate`     | Load `.yamrc`, `schema.yaml`, and one YAML file per table; report schema, type, uniqueness, and foreign-key errors.                                                                             |
-| `yam query <sql>`  | Rebuild an in-memory or temporary SQLite projection and execute one read-only query.                                                                                                            |
-| `yam run '<code>'` | Wrap one trusted function-body string in `export default function ({ db }) { … }`, invoke it with the catalog context, validate the result, and rewrite affected table files deterministically. |
+| Command            | Pre-alpha behavior                                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yam validate`     | Load `.yamrc`, `schema.yaml`, and one YAML file per table; report schema, type, uniqueness, and foreign-key errors.                                                                                      |
+| `yam run '<code>'` | Wrap one trusted function-body string in `export default function ({ db }) { … }`, invoke it with the catalog context, and either print read results or rewrite valid affected tables deterministically. |
 
 Create `.yamrc`, `schema.yaml`, and proof data manually at first. `yam init`, script files, standard input, TypeScript, export commands, and fingerprint commands should wait until the core loop is demonstrably useful.
 
@@ -122,14 +120,14 @@ Exit condition: one process can load the fixture into a normalized in-memory cat
 
 Exit condition: intentional malformed fixtures fail clearly, and a one-record edit produces an understandable Git diff.
 
-### 3. Read-only SQL
+### 3. Inline reads
 
-- Recreate SQLite for every `yam query` invocation.
-- Project all supported tables and values.
-- Allow one read-only SQL statement and print JSON rows initially.
-- Keep SQLite schema construction local to the projection code; do not treat SQLite validation as authoritative.
+- Use `all()` and `get(id)` to read isolated record copies.
+- Filter, map, group, and join records with ordinary JavaScript.
+- Let inline code control output through `console.log`.
+- Do not rewrite table files or print mutation counts when no mutation method is called.
 
-Exit condition: joins across categories, items, and prompts answer questions that are awkward to answer by reading YAML.
+Exit condition: one inline run joins categories, items, and prompts without changing YAML.
 
 ### 4. Scripted mutation and workflow trial
 
@@ -146,7 +144,7 @@ Exit condition: joins across categories, items, and prompts answer questions tha
 
 Exit condition: a throwaway script can complete the representative edits, and the team can say whether yam-db is materially better than editing the YAML directly.
 
-Stop V1 here. Export, fingerprinting, Postgres materialization, TypeScript execution, script files, standard input, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful.
+Stop V1 here. A dedicated query engine, export, fingerprinting, Postgres materialization, TypeScript execution, script files, standard input, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful.
 
 ## Safety and hardening deliberately deferred
 
@@ -163,7 +161,7 @@ Defer all of the following until the core loop proves valuable or real usage dem
 - dedicated re-key, rename, reshard, diff, and bulk CLI commands;
 - comment preservation;
 - YAML sharding and shard migration;
-- SQLite caching and cache invalidation;
+- SQLite, SQL, and query caching;
 - TypeScript generation and generated clients;
 - sandboxing, subprocess isolation, or execution of untrusted scripts;
 - script-file and standard-input loading, module imports, and source maps;
@@ -182,7 +180,7 @@ Even in a functionality-first spike, a small test suite prevents misleading expe
 - field and record ordering is deterministic;
 - inserts generate IDs and normal updates cannot change them;
 - invalid foreign keys and duplicate unique values fail;
-- SQL cannot modify the projection or YAML;
+- read-only inline scripts cannot mutate YAML through returned record objects;
 - a failed validation writes no table files;
 - one representative script produces the expected semantic result and Git-shaped YAML diff.
 
@@ -190,7 +188,7 @@ Avoid broad platform matrices, recovery fault injection, performance suites, API
 
 ## Decision checkpoint
 
-After the workflow trial, stop and review the evidence. Continue only if scripted catalog edits and SQL queries are clearly easier to use and review than ad hoc YAML/JSON changes. At that point, choose at most one next investment from observed pressure:
+After the workflow trial, stop and review the evidence. Continue only if inline JavaScript reads and edits are clearly easier to use and review than ad hoc YAML/JSON changes. At that point, choose at most one next investment from observed pressure:
 
 1. TypeScript, script-file, or standard-input ergonomics for agents;
 2. export and downstream materialization;

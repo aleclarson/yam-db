@@ -1,8 +1,8 @@
 # yam-db
 
-yam-db is an exploratory CLI for querying and editing small, Git-tracked YAML catalogs. YAML is durable state; SQLite is rebuilt in memory for each query.
+yam-db is an exploratory CLI for inspecting and editing small, Git-tracked YAML catalogs with inline JavaScript. YAML is durable state.
 
-Requires Node.js 22.13 or newer.
+Requires Node.js 20.18 or newer.
 
 ```sh
 pnpm add -D yam-db
@@ -38,23 +38,27 @@ Run from the project or any directory beneath it:
 yam validate
 ```
 
-Validation covers the schema, values, UUIDv4 IDs, uniqueness, references, and record order without using SQLite.
+Validation covers the schema, values, UUIDv4 IDs, uniqueness, references, and record order.
 
-## Query
+## Inspect
 
-Pass one read-only SQL statement. A new in-memory SQLite projection is built for every invocation, and results are printed as one JSON array.
+Use `yam run` with ordinary JavaScript. `all()` and `get(id)` return isolated record copies, so reads cannot mutate the catalog accidentally.
 
 ```sh
-yam query '
-SELECT i.slug, COUNT(p.id) AS prompt_count
-FROM items AS i
-LEFT JOIN prompts AS p ON p.item_id = i.id
-GROUP BY i.id
-ORDER BY i.position, i.id
+yam run '
+const items = db.table("items").all()
+const prompts = db.table("prompts").all()
+
+const counts = items.map(item => ({
+  slug: item.slug,
+  prompt_count: prompts.filter(prompt => prompt.item_id === item.id).length,
+}))
+
+console.log(JSON.stringify(counts, null, 2))
 '
 ```
 
-SQL writes, PRAGMAs, and additional statements are rejected.
+Read-only runs do not rewrite YAML or print a mutation summary.
 
 ## Mutate
 
@@ -98,7 +102,7 @@ The table API is:
 
 Inserts generate UUIDv4 IDs. IDs cannot be supplied or updated. The entire in-memory result is validated before affected table files are rewritten deterministically. If the script throws or validation fails, no table file is written.
 
-Script files, stdin, TypeScript, imports, async scripts, SQL mutation, sharding, caching, exports, and production durability are intentionally unsupported.
+Script files, stdin, TypeScript, imports, async scripts, SQL, SQLite, sharding, caching, exports, and production durability are intentionally unsupported.
 
 ## Agent workflow
 

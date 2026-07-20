@@ -1,7 +1,6 @@
 import { command, positional, subcommands } from '@alloc/cmd-ts'
 import { loadCatalog } from './catalog.js'
 import { runInlineMutation } from './mutation.js'
-import { queryCatalog } from './query.js'
 
 export interface CliEnvironment {
   cwd: () => string
@@ -30,21 +29,9 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
     },
   })
 
-  const query = command({
-    name: 'query',
-    description: 'Query the current catalog with read-only SQL',
-    args: {
-      sql: positional({ displayName: 'sql', description: 'one read-only SQL statement' }),
-    },
-    handler({ sql }) {
-      const rows = queryCatalog(loadCatalog(environment.cwd()), sql)
-      environment.write(JSON.stringify(rows, null, 2))
-    },
-  })
-
   const run = command({
     name: 'run',
-    description: 'Mutate the current catalog with inline JavaScript',
+    description: 'Inspect or mutate the current catalog with inline JavaScript',
     args: {
       code: positional({
         displayName: 'code',
@@ -53,16 +40,18 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
     },
     async handler({ code }) {
       const summary = await runInlineMutation(environment.cwd(), code)
-      environment.write(
-        `Inserted ${summary.inserted}, updated ${summary.updated}, deleted ${summary.deleted}`,
-      )
+      if (summary.inserted + summary.updated + summary.deleted > 0) {
+        environment.write(
+          `Inserted ${summary.inserted}, updated ${summary.updated}, deleted ${summary.deleted}`,
+        )
+      }
     },
   })
 
   return subcommands({
     name: 'yam',
     version: '0.0.0',
-    description: 'Query and edit Git-tracked YAML catalogs',
-    cmds: { validate, query, run },
+    description: 'Inspect and edit Git-tracked YAML catalogs',
+    cmds: { validate, run },
   })
 }

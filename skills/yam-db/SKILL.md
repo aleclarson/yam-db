@@ -1,13 +1,13 @@
 ---
 name: yam-db
-description: Work with Git-tracked yam-db catalogs through the `yam` CLI. Use when a repository contains `.yamrc` and `schema.yaml`, or when asked to validate, query, inspect, or mutate a YAML catalog managed by yam-db. Covers catalog concepts, read-only SQL, and the exploratory inline-only `yam run` workflow.
+description: Work with Git-tracked yam-db catalogs through the `yam` CLI. Use when a repository contains `.yamrc` and `schema.yaml`, or when asked to validate, inspect, query, or mutate a YAML catalog managed by yam-db. Covers catalog concepts and the inline-only `yam run` JavaScript workflow.
 ---
 
 # yam-db
 
-Use `yam` to work with a small relational catalog whose durable state is YAML in Git. Treat SQLite as a disposable query projection and managed YAML as the source of truth.
+Use `yam` to work with a small relational catalog whose durable state is YAML in Git. Use ordinary inline JavaScript for both reads and mutations.
 
-Require Node.js 22.13 or newer. Use the repository's `examples/synthetic-catalog` when a concrete current-format reference is needed.
+Require Node.js 20.18 or newer. Use the repository's `examples/synthetic-catalog` when a concrete current-format reference is needed.
 
 ## Understand the model
 
@@ -19,16 +19,15 @@ Require Node.js 22.13 or newer. Use the repository's `examples/synthetic-catalog
 - Follow schema nullability, enum, uniqueness, foreign-key, and ordering rules.
 - Expect deterministic serialization so a semantic change produces a reviewable Git diff.
 
-The exploratory CLI is intentionally small. Do not assume support for `yam init`, script files, standard input, TypeScript, sharding, export, fingerprinting, migrations, or remote synchronization.
+The exploratory CLI is intentionally small. Do not assume support for `yam init`, a query command, SQL, SQLite, script files, standard input, TypeScript, sharding, export, fingerprinting, migrations, or remote synchronization.
 
 ## Follow the normal workflow
 
 1. Inspect `.yamrc`, `schema.yaml`, relevant table definitions, and `git status`.
 2. Run `yam validate` before changing data.
-3. Use `yam query '<sql>'` to inspect relationships or select target IDs.
-4. Use one `yam run '<code>'` invocation for the complete mutation.
-5. Run `yam validate` again.
-6. Inspect `git diff` and confirm only intended semantic changes occurred.
+3. Use one `yam run '<code>'` invocation to inspect records or perform the complete mutation.
+4. Run `yam validate` again after mutation.
+5. Inspect `git diff` and confirm only intended semantic changes occurred.
 
 Do not directly edit managed table YAML unless the user asks or the CLI cannot express the experiment. Do not discard unrelated working-tree changes.
 
@@ -38,27 +37,29 @@ Do not directly edit managed table YAML unless the user asks or the CLI cannot e
 yam validate
 ```
 
-Use validation after direct Git conflict resolution and before trusting query or mutation results. Fix reported schema, type, uniqueness, foreign-key, or ordering errors at their source.
+Use validation after direct Git conflict resolution and before trusting inline read or mutation results. Fix reported schema, type, uniqueness, foreign-key, or ordering errors at their source.
 
-## Query with read-only SQL
+## Inspect with inline JavaScript
 
-Pass one SQL string:
+Use `all()` to filter, map, and join records in memory:
 
 ```sh
-yam query '
-SELECT i.id, i.slug, COUNT(p.id) AS prompt_count
-FROM items AS i
-LEFT JOIN prompts AS p ON p.item_id = i.id
-GROUP BY i.id, i.slug
-ORDER BY i.position, i.id
+yam run '
+const items = db.table("items").all()
+const prompts = db.table("prompts").all()
+
+const counts = items.map(item => ({
+  slug: item.slug,
+  prompt_count: prompts.filter(prompt => prompt.item_id === item.id).length,
+}))
+
+console.log(JSON.stringify(counts, null, 2))
 '
 ```
 
-Use SQL only for reads. Mutate the in-memory catalog through `yam run`, not through SQLite.
+`all()` and `get(id)` return isolated copies. A read-only run writes no YAML and prints no mutation summary; the inline code controls its own output with `console.log`.
 
-Expect one JSON array on standard output. SQL writes, PRAGMAs, and additional statements are rejected.
-
-## Run an inline mutation
+## Run inline code
 
 Pass exactly one inline JavaScript function body:
 
@@ -108,7 +109,7 @@ Confirm exact field names and required values from `schema.yaml`. Use IDs return
 - Prefer a single-quoted shell argument and double-quoted JavaScript strings, as in the examples.
 - Keep the script cohesive. If quoting becomes difficult, simplify the code rather than switching to an unsupported file or stdin form.
 - If the script throws or the resulting catalog fails validation, expect no YAML write.
-- Expect successful runs to print inserted, updated, and deleted operation counts.
+- Expect successful mutations to print inserted, updated, and deleted operation counts. Read-only runs print only what the inline code sends to `console.log`.
 - If an exploratory write produces an unexpected diff, inspect it first. Use Git recovery only after confirming the exact files and preserving unrelated changes.
 
 ## Keep the scope narrow

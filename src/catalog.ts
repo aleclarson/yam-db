@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseDocument, stringify } from 'yaml'
 
@@ -224,6 +225,31 @@ export function serializeTable(table: CatalogTable): string {
     })
 
   return stringify(records, { indent: 2, lineWidth: 0, singleQuote: true })
+}
+
+export function sortTableRecords(table: CatalogTable): void {
+  table.records.sort((left, right) => compareRecords(table.schema, left, right))
+}
+
+export function writeCatalogTables(catalog: Catalog, tableNames: Iterable<string>): void {
+  const staged: Array<{ target: string; temporary: string }> = []
+
+  try {
+    for (const tableName of tableNames) {
+      const table = catalog.tables[tableName]
+      if (!table) throw new CatalogError(`Unknown table ${tableName}`)
+      const temporary = `${table.path}.tmp-${process.pid}-${randomUUID()}`
+      writeFileSync(temporary, serializeTable(table))
+      staged.push({ target: table.path, temporary })
+    }
+
+    for (const file of staged) renameSync(file.temporary, file.target)
+  } catch (error) {
+    for (const file of staged) {
+      if (existsSync(file.temporary)) unlinkSync(file.temporary)
+    }
+    throw error
+  }
 }
 
 export function canonicalJson(value: unknown): string {

@@ -1,5 +1,6 @@
 import { command, positional, subcommands } from '@alloc/cmd-ts'
 import { loadCatalog } from './catalog.js'
+import { runInlineMutation } from './mutation.js'
 import { queryCatalog } from './query.js'
 
 export interface CliEnvironment {
@@ -41,10 +42,27 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
     },
   })
 
+  const run = command({
+    name: 'run',
+    description: 'Mutate the current catalog with inline JavaScript',
+    args: {
+      code: positional({
+        displayName: 'code',
+        description: 'a synchronous JavaScript function body',
+      }),
+    },
+    async handler({ code }) {
+      const summary = await runInlineMutation(environment.cwd(), code)
+      environment.write(
+        `Inserted ${summary.inserted}, updated ${summary.updated}, deleted ${summary.deleted}`,
+      )
+    },
+  })
+
   return subcommands({
     name: 'yam',
     version: '0.0.0',
     description: 'Query and edit Git-tracked YAML catalogs',
-    cmds: { validate, query },
+    cmds: { validate, query, run },
   })
 }

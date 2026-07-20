@@ -1,0 +1,204 @@
+import { cpSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { dryRun } from '@alloc/cmd-ts'
+import { loadCatalog } from '../src/catalog.js'
+import { createCli } from '../src/cli-program.js'
+import { applyInlineMutation, runInlineMutation } from '../src/mutation.js'
+
+const fixtureRoot = resolve(import.meta.dirname, '../examples/synthetic-catalog')
+const pianoId = '00000000-0000-4000-8000-000000000201'
+const fictionId = '00000000-0000-4000-8000-000000000202'
+const potteryId = '00000000-0000-4000-8000-000000000203'
+const creativePracticeId = '00000000-0000-4000-8000-000000000101'
+const artsId = '00000000-0000-4000-8000-000000000001'
+
+describe('inline mutations', () => {
+  test('automatically wraps a synchronous function body and provides isolated reads', async () => {
+    const original = loadCatalog(fixtureRoot)
+    const result = await applyInlineMutation(
+      original,
+      `
+        const item = db.table("items").get("${pianoId}")
+        item.slug = "mutated-outside-api"
+        db.table("items").update("${fictionId}", { label: "Writing stories" })
+      `,
+    )
+
+    expect(original.tables.items!.records.find((record) => record.id === pianoId)!.slug).toBe(
+      'playing-piano',
+    )
+    expect(result.catalog.tables.items!.records.find((record) => record.id === pianoId)!.slug).toBe(
+      'playing-piano',
+    )
+    expect(
+      result.catalog.tables.items!.records.find((record) => record.id === fictionId)!.label,
+    ).toBe('Writing stories')
+    expect(result.summary).toEqual({ inserted: 0, updated: 1, deleted: 0 })
+  })
+
+  test('generates UUIDv4 IDs and rejects caller-controlled identity', async () => {
+    const catalog = loadCatalog(fixtureRoot)
+    const result = await applyInlineMutation(
+      catalog,
+      `
+        db.table("items").insert({
+          grouping_id: "${creativePracticeId}",
+          slug: "new-item",
+          label: "New item",
+          active: true,
+          presentation: null,
+          position: 40,
+        })
+      `,
+    )
+    const inserted = result.catalog.tables.items!.records.find(
+      (record) => record.slug === 'new-item',
+    )!
+
+    expect(inserted.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    )
+    await expect(
+      applyInlineMutation(catalog, 'db.table("items").insert({ id: "chosen" })'),
+    ).rejects.toThrow(/id is generated and must be omitted/)
+    await expect(
+      applyInlineMutation(catalog, `db.table("items").update("${pianoId}", { id: "chosen" })`),
+    ).rejects.toThrow(/id is immutable/)
+  })
+
+  test('rejects async scripts', async () => {
+    await expect(
+      applyInlineMutation(loadCatalog(fixtureRoot), 'return Promise.resolve()'),
+    ).rejects.toThrow(/must be synchronous/)
+  })
+
+  test('rejects unsupported run input forms and extra positionals', async () => {
+    const cli = createCli({ cwd: () => fixtureRoot, write: () => {} })
+
+    await expect(dryRun(cli, ['run', './script.mjs'])).rejects.toThrow(/could not be compiled/)
+    expect((await dryRun(cli, ['run', '--stdin']))._tag).toBe('error')
+    expect((await dryRun(cli, ['run', 'db.table("items").all()', 'extra']))._tag).toBe('error')
+  })
+
+  test('performs the representative multi-table workflow and rewrites only affected tables', async () => {
+    const root = copyFixture()
+    const categoriesBefore = readTable(root, 'categories')
+    const groupingsBefore = readTable(root, 'groupings')
+
+    const summary = await runInlineMutation(
+      root,
+      `
+        const item = db.table("items").insert({
+          grouping_id: "${creativePracticeId}",
+          slug: "composing-music",
+          label: "Composing music",
+          active: true,
+          presentation: { accent: "violet", locale: "en" },
+          position: 40,
+        })
+        const intents = ["origin_story", "memorable_experience", "revealing_opinion", "personal_meaning", "reply_opening"]
+        intents.forEach((intent, index) => db.table("prompts").insert({
+          item_id: item.id,
+          intent,
+          text: "Synthetic prompt " + (index + 1),
+          position: (index + 1) * 10,
+        }))
+        db.table("items").update("${fictionId}", {
+          position: 5,
+          presentation: { accent: "green", locale: "en" },
+        })
+        db.table("items").update("${potteryId}", { slug: "wheel-thrown-pottery" })
+      `,
+    )
+
+    const catalog = loadCatalog(root)
+    expect(summary).toEqual({ inserted: 6, updated: 2, deleted: 0 })
+    expect(
+      catalog.tables.items!.records.find((record) => record.slug === 'composing-music'),
+    ).toBeDefined()
+    expect(
+      catalog.tables.prompts!.records.filter((record) =>
+        record.text?.toString().startsWith('Synthetic prompt'),
+      ),
+    ).toHaveLength(5)
+    expect(catalog.tables.items!.records.find((record) => record.id === fictionId)!.position).toBe(
+      5,
+    )
+    expect(catalog.tables.items!.records.find((record) => record.id === potteryId)!.slug).toBe(
+      'wheel-thrown-pottery',
+    )
+    expect(readTable(root, 'categories')).toBe(categoriesBefore)
+    expect(readTable(root, 'groupings')).toBe(groupingsBefore)
+    expect(readTable(root, 'items')).not.toBe(readTable(fixtureRoot, 'items'))
+    expect(readTable(root, 'prompts')).not.toBe(readTable(fixtureRoot, 'prompts'))
+  })
+
+  test('writes nothing when the resulting catalog is invalid', async () => {
+    const root = copyFixture()
+    const before = readTable(root, 'prompts')
+
+    await expect(
+      runInlineMutation(
+        root,
+        `
+          db.table("prompts").insert({
+            item_id: "${pianoId}",
+            intent: "not_an_intent",
+            text: "Invalid",
+            position: 60,
+          })
+        `,
+      ),
+    ).rejects.toThrow(/expected one of/)
+    expect(readTable(root, 'prompts')).toBe(before)
+  })
+
+  test('rejects restricted parent deletion without writing', async () => {
+    const root = copyFixture()
+    const before = readTable(root, 'categories')
+
+    await expect(
+      runInlineMutation(root, `db.table("categories").delete("${artsId}")`),
+    ).rejects.toThrow(/unknown categories ID/)
+    expect(readTable(root, 'categories')).toBe(before)
+  })
+
+  test('writes nothing when the inline script throws', async () => {
+    const root = copyFixture()
+    const before = readTable(root, 'items')
+
+    await expect(
+      runInlineMutation(
+        root,
+        `db.table("items").update("${pianoId}", { label: "Changed" }); throw new Error("stop")`,
+      ),
+    ).rejects.toThrow(/stop/)
+    expect(readTable(root, 'items')).toBe(before)
+  })
+
+  test('composes a cmd-ts run command and reports operation counts', async () => {
+    const root = copyFixture()
+    const output: string[] = []
+    const result = await dryRun(
+      createCli({ cwd: () => root, write: (text) => output.push(text) }),
+      ['run', `db.table("items").update("${pianoId}", { label: "Piano performance" })`],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(output).toEqual(['Inserted 0, updated 1, deleted 0'])
+    expect(
+      loadCatalog(root).tables.items!.records.find((record) => record.id === pianoId)!.label,
+    ).toBe('Piano performance')
+  })
+})
+
+function copyFixture(): string {
+  const root = mkdtempSync(join(tmpdir(), 'yam-db-mutation-'))
+  cpSync(fixtureRoot, root, { recursive: true })
+  return root
+}
+
+function readTable(root: string, table: string): string {
+  return readFileSync(join(root, `data/${table}.yaml`), 'utf8')
+}

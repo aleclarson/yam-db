@@ -1,0 +1,140 @@
+import { randomUUID } from 'node:crypto'
+import {
+  CatalogError,
+  type Catalog,
+  type CatalogRecord,
+  type CatalogTable,
+  loadCatalog,
+  sortTableRecords,
+  validateCatalog,
+  writeCatalogTables,
+} from './catalog.js'
+
+export interface MutationSummary {
+  inserted: number
+  updated: number
+  deleted: number
+}
+
+export interface MutationResult {
+  catalog: Catalog
+  affectedTables: Set<string>
+  summary: MutationSummary
+}
+
+interface TableApi {
+  all(): CatalogRecord[]
+  get(id: string): CatalogRecord | undefined
+  insert(record: CatalogRecord): CatalogRecord
+  update(id: string, patch: CatalogRecord): CatalogRecord
+  delete(id: string): void
+}
+
+export async function applyInlineMutation(catalog: Catalog, code: string): Promise<MutationResult> {
+  const workingCatalog = structuredClone(catalog)
+  const affectedTables = new Set<string>()
+  const summary: MutationSummary = { inserted: 0, updated: 0, deleted: 0 }
+  const db = {
+    table(name: string): TableApi {
+      const table = workingCatalog.tables[name]
+      if (!table) throw new CatalogError(`Unknown table ${JSON.stringify(name)}`)
+      return createTableApi(table, affectedTables, summary)
+    },
+  }
+
+  let script: unknown
+  try {
+    const source = `export default function ({ db }) {\n${code}\n}\n//# sourceURL=yam-inline-script.mjs`
+    const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}#${randomUUID()}`
+    script = (await import(moduleUrl)).default
+  } catch (error) {
+    throw new CatalogError('Inline script could not be compiled', [
+      error instanceof Error ? error.message : String(error),
+    ])
+  }
+
+  if (typeof script !== 'function')
+    throw new CatalogError('Inline script wrapper did not produce a default function')
+
+  try {
+    const returnValue = script({ db })
+    if (isPromiseLike(returnValue)) throw new CatalogError('Inline scripts must be synchronous')
+  } catch (error) {
+    if (error instanceof CatalogError) throw error
+    throw new CatalogError('Inline script failed', [
+      error instanceof Error ? error.message : String(error),
+    ])
+  }
+
+  for (const tableName of affectedTables) sortTableRecords(workingCatalog.tables[tableName]!)
+  validateCatalog(workingCatalog)
+  return { catalog: workingCatalog, affectedTables, summary }
+}
+
+export async function runInlineMutation(
+  startDirectory: string,
+  code: string,
+): Promise<MutationSummary> {
+  const result = await applyInlineMutation(loadCatalog(startDirectory), code)
+  writeCatalogTables(result.catalog, result.affectedTables)
+  return result.summary
+}
+
+function createTableApi(
+  table: CatalogTable,
+  affectedTables: Set<string>,
+  summary: MutationSummary,
+): TableApi {
+  return {
+    all() {
+      return structuredClone(table.records)
+    },
+    get(id) {
+      const record = table.records.find((candidate) => candidate.id === id)
+      return record ? structuredClone(record) : undefined
+    },
+    insert(record) {
+      assertPlainRecord(record, `${table.schema.name}.insert`)
+      if ('id' in record)
+        throw new CatalogError(`${table.schema.name}.insert: id is generated and must be omitted`)
+      const inserted = { id: randomUUID(), ...structuredClone(record) }
+      table.records.push(inserted)
+      affectedTables.add(table.schema.name)
+      summary.inserted++
+      return structuredClone(inserted)
+    },
+    update(id, patch) {
+      assertPlainRecord(patch, `${table.schema.name}.update`)
+      if ('id' in patch) throw new CatalogError(`${table.schema.name}.update: id is immutable`)
+      const index = table.records.findIndex((candidate) => candidate.id === id)
+      if (index === -1) throw new CatalogError(`${table.schema.name}.update: unknown ID ${id}`)
+      const updated = { ...table.records[index], ...structuredClone(patch) }
+      table.records[index] = updated
+      affectedTables.add(table.schema.name)
+      summary.updated++
+      return structuredClone(updated)
+    },
+    delete(id) {
+      const index = table.records.findIndex((candidate) => candidate.id === id)
+      if (index === -1) throw new CatalogError(`${table.schema.name}.delete: unknown ID ${id}`)
+      table.records.splice(index, 1)
+      affectedTables.add(table.schema.name)
+      summary.deleted++
+    },
+  }
+}
+
+function assertPlainRecord(value: unknown, label: string): asserts value is CatalogRecord {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new CatalogError(`${label}: expected a record object`)
+  }
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  )
+}

@@ -108,7 +108,26 @@ The table API is:
 
 Inserts generate UUIDv4 IDs. IDs cannot be supplied or updated. The entire in-memory result is validated before affected table files are rewritten deterministically. If the script throws or validation fails, no table file is written.
 
-Script files, stdin, TypeScript, imports, async scripts, SQL, SQLite, sharding, caching, exports, and production durability are intentionally unsupported.
+Script files, stdin, TypeScript, imports, async scripts, SQL, SQLite, sharding, caching, export commands, and production durability are intentionally unsupported.
+
+## Materialize downstream
+
+Use the package API to read a validated logical snapshot. With no options, discovery starts at `process.cwd()` and walks upward to the nearest `.yamrc`:
+
+```ts
+import { fingerprintContent, readCatalogSnapshot } from 'yam-db'
+
+const snapshot = readCatalogSnapshot()
+const prompt = snapshot.tables.prompts[0]
+const promptRevision = fingerprintContent({
+  text: prompt.text,
+  options: prompt.options,
+})
+```
+
+The snapshot contains the schema, logical tables, and a deterministic SHA-256 fingerprint. An application-owned importer can skip work when that fingerprint is already materialized. Otherwise, it should transactionally upsert every record by immutable ID, stamp each row with the current import ID, reactivate rows that reappear, and soft-delete managed rows not stamped by the current import. Scope soft deletion to the catalog source so application-owned rows are never affected.
+
+The importer decides which fields warrant a historical content revision and passes only those fields to `fingerprintContent`. If unnecessary Postgres updates begin advancing timestamps or firing triggers, use `IS DISTINCT FROM` guards for domain fields while still updating the import marker required for absence detection. yam-db intentionally provides no Postgres driver, SQL generation, migrations, or materialization command. See the [downstream materialization convention](./design/downstream-materialization.md).
 
 ## Agent workflow
 

@@ -14,7 +14,7 @@ The V1 loop is implemented with Node.js 20.18+, `@alloc/cmd-ts`, and `yaml`:
 - The experimental format is frozen by the [synthetic catalog](../examples/synthetic-catalog), containing 2 categories, 4 groupings, 12 items, and 60 prompts.
 - Automated and manual workflow trials cover deterministic round-trips, relational joins, multi-table inserts, presentation edits, ordering changes, slug renames, generated IDs, restricted deletion, and validation-before-write.
 
-The trial confirmed that the two-command loop works without adding a query command, SQLite, init, file/stdin scripts, TypeScript execution, sharding, caching, exports, or production hardening. The remaining sections preserve the roadmap and stopping criteria that produced this implementation.
+The trial confirmed that the two-command loop works without adding a query command, SQLite, init, file/stdin scripts, TypeScript execution, sharding, caching, export commands, or production hardening. A later small package API added validated snapshots and fingerprints without expanding the CLI. The remaining sections preserve the roadmap and stopping criteria that produced the command implementation.
 
 ## Goal
 
@@ -144,7 +144,7 @@ Exit condition: one inline run joins categories, items, and prompts without chan
 
 Exit condition: a throwaway script can complete the representative edits, and the team can say whether yam-db is materially better than editing the YAML directly.
 
-Stop V1 here. A dedicated query engine, export, fingerprinting, Postgres materialization, TypeScript execution, script files, standard input, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful.
+Stop the command surface here. A dedicated query engine, Postgres integration, TypeScript execution, script files, standard input, bulk helpers, and sharding belong to a later experiment only if the basic authoring loop proves useful. Downstream applications use the package snapshot API rather than a new export command.
 
 ## Safety and hardening deliberately deferred
 
@@ -166,7 +166,7 @@ Defer all of the following until the core loop proves valuable or real usage dem
 - sandboxing, subprocess isolation, or execution of untrusted scripts;
 - script-file and standard-input loading, module imports, and source maps;
 - shell-history and quoting mitigations beyond clearly documenting that inline code is passed through the user's shell;
-- deterministic export and catalog fingerprint commands;
+- export and catalog fingerprint commands;
 - Postgres migrations or production index recommendations;
 - cross-platform crash guarantees and exhaustive fault injection.
 

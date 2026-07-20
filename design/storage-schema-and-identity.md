@@ -167,7 +167,7 @@ Every serialized record should contain every declared field. Nullable absence is
 
 Normal inserts omit `id` from caller input and receive a generated value. Normal updates cannot include `id` in their patch or replace a record object with a different ID. The serializer and validator reject missing, malformed, or duplicate IDs. Foreign keys always store IDs, never array positions or slugs.
 
-UUIDv7's time component must not be used as semantic ordering. A mutable `position` field represents editorial order. A `slug` represents an editable human-facing key. The record revision represents content equality. None can substitute for another.
+UUIDv7's time component must not be used as semantic ordering. A mutable `position` field represents editorial order. A `slug` represents an editable human-facing key. A downstream content revision represents equality for consumer-selected historically meaningful fields. None can substitute for another.
 
 Initial import of an existing catalog should generate yam-db IDs. Existing external keys that consumers still need should be preserved in an explicit field such as `legacy_key` or `slug`, with an exported mapping during cutover. An importer that accepts caller-supplied yam-db IDs would be an exceptional bootstrap tool, not the normal insert API, and requires a separate threat/invariant review.
 
@@ -247,7 +247,7 @@ Recommended first sharding shape is `byField` on a non-nullable immutable ID or 
 
 For a prompt-like child table, sharding by immutable parent ID keeps related records together and prevents unrelated edits from conflicting. A large parent set can create hundreds of small files, so a later proof of concept should compare this against a fixed hash-bucket scheme (for example 32 or 64 stable buckets). Hash buckets reduce file count while preserving deterministic routing but make individual files less conceptually meaningful. No automatic resharing should occur based on record count, because threshold crossings would create massive nonsemantic diffs.
 
-Changing a table's storage configuration may move files but must not change logical exports, record revisions, or catalog fingerprint. The validator rejects missing shards, duplicate records across shards, misrouted records, unexpected managed YAML files, and shard paths that escape the declared directory.
+Changing a table's storage configuration may move files but must not change the logical snapshot, consumer-selected content revisions, or catalog fingerprint. The validator rejects missing shards, duplicate records across shards, misrouted records, unexpected managed YAML files, and shard paths that escape the declared directory.
 
 ### Transactional writes and crash recovery
 

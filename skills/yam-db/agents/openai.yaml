@@ -1,4 +1,4 @@
 interface:
-  display_name: 'yam-db'
-  short_description: 'Inspect and edit Git-tracked YAML catalogs'
-  default_prompt: 'Use $yam-db to inspect or update this yam-db catalog with the yam CLI.'
+  display_name: "yam-db"
+  short_description: "Manage and materialize YAML catalogs"
+  default_prompt: "Use $yam-db to inspect, update, or materialize this Git-tracked YAML catalog."

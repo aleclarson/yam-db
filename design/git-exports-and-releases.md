@@ -5,7 +5,7 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
-This document describes post-V1 directions. Exploratory V1 relies on ordinary Git diffs and intentionally does not implement Git-aware checks, export, fingerprint, release, or downstream materialization commands.
+The package now exposes a validated logical snapshot and deterministic fingerprints for application-owned downstream materialization. Git-aware checks and release management remain later directions. No export, fingerprint, or materialization CLI command is planned.
 
 ## Git and CI model
 
@@ -17,11 +17,9 @@ Recommended CI on a fresh clone:
 
 ```sh
 yam validate --check-canonical --base "$MERGE_BASE"
-yam fingerprint
-yam export --check path/to/committed-export.json  # only if this repository commits one
 ```
 
-The exact flag spelling and merge-base acquisition are not fixed. yam-db may invoke local Git to read a supplied ref but should not fetch, switch branches, modify the index, or require a clean worktree. For reproducibility, validation must not depend on timestamps, locale, filesystem enumeration order, cache presence, network access, or absolute paths.
+The exact validation flags and merge-base acquisition are not fixed. Application tests may separately call `readCatalogSnapshot()` to verify downstream materialization behavior. yam-db may invoke local Git to read a supplied ref but should not fetch, switch branches, modify the index, or require a clean worktree. For reproducibility, validation and fingerprints must not depend on timestamps, locale, filesystem enumeration order, cache presence, network access, or absolute paths.
 
 YAML merge conflicts remain ordinary Git conflicts. Sharding reduces unrelated contention but cannot resolve concurrent edits to the same record or unique key. After manual conflict resolution, full validation and canonical checking are mandatory.
 
@@ -36,20 +34,20 @@ Base-aware checking loads the base's `.yamrc`, schema, and records through Git o
 - slug and position changes as ordinary content changes;
 - suspicious remove/add pairs sharing a slug or other declared unique key;
 - inbound references affected by deletion or re-key;
-- record revisions and catalog fingerprints before/after.
+- content-modified IDs and catalog fingerprints before/after.
 
 Storage-only changes and local index changes should be visibly distinct from catalog-content changes. Approval policy must consume the semantic classification rather than grep YAML diffs.
 
-## Export, fingerprint, and release contract
+## Snapshot, fingerprint, and release contract
 
-### Deterministic export
+### Deterministic snapshot
 
-The MVP export should be versioned JSON because it is widely consumable and can exactly represent the recommended MVP logical types. Illustrative envelope:
+`readCatalogSnapshot()` returns a versioned, JSON-compatible logical envelope:
 
 ```json
 {
-  "exportFormatVersion": 1,
-  "catalogFingerprint": "sha256:...",
+  "formatVersion": 1,
+  "fingerprint": "sha256:...",
   "schema": {},
   "tables": {
     "categories": [],
@@ -59,9 +57,9 @@ The MVP export should be versioned JSON because it is widely consumable and can 
 }
 ```
 
-The exact envelope is open, but the contract should require UTF-8, LF, one trailing newline, lexically fixed object-key order, schema field order within records, canonical table order, canonical record order, no insignificant whitespace choice, and no generated timestamp or absolute path. Physical storage/shard paths do not appear as logical data unless an explicit diagnostic export asks for them.
+The package returns data rather than writing an artifact. The logical contract contains no generated timestamp, absolute path, or physical storage/shard path. Callers may serialize the JSON-compatible snapshot when they need an artifact, but that artifact is never source state.
 
-Default policy should be to ignore and rebuild exports so YAML remains the only editable source. Some consumers need committed artifacts; support that without ambiguity through `yam export --check <path>`, which byte-compares against a fresh export and never treats the artifact as input. Repositories choose one policy explicitly.
+Default policy is to read the package snapshot during materialization and avoid committing a duplicate export. A consumer that commits a derived artifact owns its serialization and verification policy.
 
 ### Fingerprints and revisions
 
@@ -69,13 +67,13 @@ Use SHA-256 over a domain-separated canonical byte model, not raw YAML bytes. Th
 
 The hash input must include a format/domain prefix such as `yam-db/catalog/v1\0` so future canonicalization changes cannot collide by interpretation. Table and field names, nulls, scalar types, and boundaries must be unambiguous. A JSON-based canonical model is plausible but needs golden cross-platform tests.
 
-Each record revision is separately derived from its table name, `id`, and canonical field values. It is not stored in editable YAML unless a proven use requires it; exports may calculate it. A catalog fingerprint is content-addressed and changes whenever included schema or records change. A catalog release is an external immutable publication record such as `catalog-2026-08` that references that fingerprint. A downstream model or application version separately records the catalog release(s) it used.
+`fingerprintContent(value)` lets a consumer derive a revision from the fields it considers historically meaningful. yam-db does not automatically fingerprint every full record or choose revision-worthy fields. A catalog fingerprint is content-addressed and changes whenever included schema or records change. A catalog release is an external immutable publication record such as `catalog-2026-08` that references that fingerprint. A downstream model or application version separately records the catalog release(s) it used.
 
 ### Downstream materialization and exact-content traceability
 
-A consumer can read a verified export in a release job, then transactionally insert an immutable catalog-release row and upsert or insert versioned reference rows in Postgres. yam-db should not generate application-specific DDL.
+A consumer can call `readCatalogSnapshot()` in a release job, then transactionally upsert every record by immutable ID, stamp it with the current import ID, and soft-delete managed rows not seen in that import. It records the catalog fingerprint only after the transaction succeeds. See the [downstream materialization convention](./downstream-materialization.md). yam-db does not generate application-specific DDL.
 
-When content changes, its stable `id` stays the same but its record revision changes. A downstream event that must retain exact historical meaning should reference the content version it used, not merely the latest row for that ID. Two sound downstream patterns are:
+When consumer-selected revision fields change, the stable `id` stays the same but the downstream content revision changes. A downstream event that must retain exact historical meaning should reference the content version it used, not merely the latest row for that ID. Two sound downstream patterns are:
 
 1. Store `record_id` plus `record_revision`, backed by immutable version rows containing the historical content.
 2. Store `record_id` plus `catalog_release_fingerprint`, and retain an immutable release snapshot that can recover the exact revision.
@@ -102,6 +100,5 @@ The consumer should select one based on query and retention needs. Mutating one 
 | Comment lost in rewritten file                                  | Documented limitation; durable meaning must use fields/schema descriptions.                                                                                                          |
 | Symlink/path traversal in config or storage                     | Reject before read/write; all managed paths resolve inside the selected project/data roots.                                                                                          |
 | Script intentionally edits files through Node                   | Outside the SDK security boundary; subsequent validation can detect invariant/canonical failures but yam-db does not sandbox trusted code.                                           |
-| Export target equals a managed source path                      | Reject to prevent source overwrite. Use temp-plus-rename for export files too.                                                                                                       |
 
 Diagnostics should distinguish user/data errors, policy failures, script failures, and internal/recovery failures with stable nonzero exit categories. Exact numeric codes are a later CLI contract decision.

@@ -59,8 +59,8 @@ Proof steps:
 4. Simulate agent workflows: bulk insert prompts, rename a slug, reorder items through `position`, update localized metadata, reject an ID patch, reject a dangling reference, and dry-run a deletion.
 5. Compare prompt layouts by diff size, file count, query load time, and two-branch merge conflicts. Choose sharding explicitly; never auto-shard.
 6. Fault-inject every transaction step and prove either unchanged bytes or deterministic recovery.
-7. Create a deterministic export and a tiny throwaway Postgres-shaped materialization model (documentation or test fixture only until implementation is authorized) demonstrating release fingerprint and question revision traceability.
-8. Generate one intentionally lossy consumer projection and verify that it is reproducible from the canonical export.
+7. Read a deterministic package snapshot and create a tiny Postgres-shaped materialization model demonstrating release fingerprint and content-revision traceability.
+8. Generate one intentionally lossy consumer projection and verify that it is reproducible from the package snapshot.
 
 Success means the representative fixture exercises the hard relationships and review workflow, not that all 4,885 catalog records have moved.
 
@@ -96,7 +96,7 @@ This is the longer-term readiness plan for the full architecture and deliberatel
 - Decide which API surfaces require tsnapi snapshots. Snapshot updates must follow intentional public API decisions, never be used to mask drift.
 - Authorize implementation only when every blocking open decision below has an owner and resolution.
 
-No package implementation, dependency change, scaffold, or API snapshot update is part of this design task.
+The original design phase stopped before implementation. Subsequent exploratory commits implemented the command loop and the narrow package snapshot API; the remaining phases describe possible hardening work.
 
 ## Decision log
 
@@ -115,18 +115,18 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 
 ### Recommendations pending acceptance
 
-| Recommendation                                                                  | Rationale                                                                                      |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| UUIDv7 default with UUIDv4 fallback.                                            | Standard Postgres-compatible identity and useful generation locality without content coupling. |
-| Version `schema.yaml` from v1.                                                  | Allows fail-closed format evolution.                                                           |
-| Eventual command areas: init, validate, run, export, fingerprint.               | Coherent author/release loop if the exploration succeeds; a query command remains deferred.    |
-| Callback transaction SDK is first prototype.                                    | Familiar and expressive while retaining one invariant boundary.                                |
-| Runtime schema types; optional generated TypeScript only later.                 | Avoid generated drift before value is proven.                                                  |
-| One file per table by default; explicit immutable-field sharding.               | Preserves simplicity and stable Git behavior.                                                  |
-| Restrict-only foreign-key deletion in MVP.                                      | Safest initial data-loss posture.                                                              |
-| JSON deterministic export; rebuild by default, optional committed verification. | Broad consumer support without dual authority.                                                 |
-| SHA-256 semantic fingerprint independent of physical storage.                   | Stable release/materialization tracking.                                                       |
-| Direct YAML edits allowed but fully validated and canonical-checked.            | Preserves human review without granting an unsafe bypass.                                      |
+| Recommendation                                                               | Rationale                                                                                      |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| UUIDv7 default with UUIDv4 fallback.                                         | Standard Postgres-compatible identity and useful generation locality without content coupling. |
+| Version `schema.yaml` from v1.                                               | Allows fail-closed format evolution.                                                           |
+| Keep snapshot and fingerprint access in the npm API, not dedicated commands. | Gives importers a stable logical boundary without expanding the CLI.                           |
+| Callback transaction SDK is first prototype.                                 | Familiar and expressive while retaining one invariant boundary.                                |
+| Runtime schema types; optional generated TypeScript only later.              | Avoid generated drift before value is proven.                                                  |
+| One file per table by default; explicit immutable-field sharding.            | Preserves simplicity and stable Git behavior.                                                  |
+| Restrict-only foreign-key deletion in MVP.                                   | Safest initial data-loss posture.                                                              |
+| Versioned logical snapshot returned by the npm API.                          | Broad consumer support without duplicate durable artifacts or a new command.                   |
+| SHA-256 semantic fingerprint independent of physical storage.                | Stable release/materialization tracking.                                                       |
+| Direct YAML edits allowed but fully validated and canonical-checked.         | Preserves human review without granting an unsafe bypass.                                      |
 
 ### Open decisions blocking implementation
 
@@ -141,8 +141,8 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 9. Sharding choice for prompt-like tables and whether `byField` or fixed hash buckets ship first.
 10. Which schema elements contribute to catalog fingerprints, especially local projection indexes and descriptions.
 11. Git destructive-change approval mechanism and CI integration contract.
-12. Export envelope, record revision exposure, and compatibility/versioning policy.
-13. Postgres materializer ownership and the consumer's choice of record-revision versus release-snapshot references.
+12. Longer-term snapshot compatibility/versioning policy.
+13. The consumer's exact-content retention strategy; materializer ownership remains downstream.
 
 ### Deferred decisions
 
@@ -150,7 +150,7 @@ No package implementation, dependency change, scaffold, or API snapshot update i
 - Cascade/set-null deletion, composite foreign keys, alternate-key references, decimals, bigint, binary, and unions.
 - Dedicated semantic diff, bulk CLI, rename, re-key, reshard, and import commands.
 - Optional type generation and IDE tooling.
-- Additional export formats.
+- Serialized snapshot artifact formats.
 
 ## Acceptance criteria for a later MVP
 
@@ -175,7 +175,7 @@ An implementation is not MVP-complete until all of the following are demonstrate
 
 - Canonical output is byte-identical across repeated runs, fresh clones, macOS/Linux CI, locale/timezone changes, and filesystem enumeration orders.
 - Editing one record rewrites only the necessary file/shard and yields the minimal expected Git diff.
-- Resharding a fixture leaves its logical export, record revisions, and catalog fingerprint unchanged.
+- Resharding a fixture leaves its logical snapshot, consumer-selected content revisions, and catalog fingerprint unchanged.
 - `validate --base` reports ID removal, suspicious delete/re-create, schema changes, and storage-only changes; repository policy blocks destructive changes without explicit approval.
 - Direct canonical human edits validate; noncanonical edits fail check mode with actionable remediation.
 
@@ -190,8 +190,8 @@ An implementation is not MVP-complete until all of the following are demonstrate
 
 - SQLite rebuilds from validated YAML and never becomes required state; stale/corrupt caches are discarded safely.
 - Queries return consistent results independent of cache reuse.
-- JSON export and SHA-256 fingerprint match golden fixtures across platforms and contain no timestamp, absolute path, or storage-layout dependence.
-- `export --check` detects a stale committed artifact without rewriting it.
+- Package snapshot and SHA-256 fingerprint match golden fixtures across platforms and contain no timestamp, absolute path, or storage-layout dependence.
+- No export artifact or hidden state is required for a consumer to reconstruct the logical catalog.
 - The synthetic proof fixture materializes a release with an immutable fingerprint and can recover the exact content revision associated with a simulated downstream event.
 - Documentation states that yam-db indexes do not prescribe Postgres indexes and that operational/private data is outside the package.
 

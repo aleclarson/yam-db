@@ -10,6 +10,7 @@ This design is organized as a review set:
 - [Storage, schema, identity, and YAML](./storage-schema-and-identity.md)
 - [SDK, CLI, SQLite, and lifecycle](./sdk-cli-and-lifecycle.md)
 - [Git, exports, releases, and failure handling](./git-exports-and-releases.md)
+- [Downstream materialization convention](./downstream-materialization.md)
 - [Alternatives, proof of concept, plan, decisions, and acceptance](./plan-and-decisions.md)
 
 Together these documents define one proposed architecture. Syntax examples are illustrative unless a decision is explicitly marked fixed. The first-steps roadmap intentionally defers much of the eventual hardening so the core workflow can be tested quickly against disposable Git-tracked data.
@@ -18,9 +19,9 @@ The exploratory two-command V1 is implemented. Its current observable contract i
 
 ## Executive summary
 
-yam-db should be a local tool for small-to-medium reference datasets whose durable source of truth is human-reviewable YAML in Git. It should provide a schema, stable generated identities, deterministic serialization, transactional mutations, validation, deterministic exports, and content fingerprints. It should not become an application database, migration system, synchronization service, or Postgres replacement.
+yam-db should be a local tool for small-to-medium reference datasets whose durable source of truth is human-reviewable YAML in Git. It should provide a schema, stable generated identities, deterministic serialization, transactional mutations, validation, validated logical snapshots, and content fingerprints. It should not become an application database, migration system, synchronization service, or Postgres replacement.
 
-The broader architecture proposes additional command areas for an eventual hardened release, but the immediate exploratory V1 is intentionally limited to `validate` and inline-JavaScript `run`. One invocation handles either reads or one in-memory mutation unit. `yam run` accepts one function-body string, automatically wraps it in `export default function ({ db }) { … }`, and invokes that function with the catalog context. SQL, SQLite, file paths, and standard input are not supported. See the [minimal first-steps roadmap](./first-steps.md). Dedicated query, bulk, rename, diff, re-key, export, and hardening work should follow only if the basic workflow proves useful.
+The CLI is intentionally limited to `validate` and inline-JavaScript `run`. One invocation handles either reads or one in-memory mutation unit. `yam run` accepts one function-body string, automatically wraps it in `export default function ({ db }) { … }`, and invokes that function with the catalog context. SQL, SQLite, file paths, standard input, and export commands are not supported. Package consumers can call `readCatalogSnapshot()` and `fingerprintContent()` for downstream materialization. See the [minimal first-steps roadmap](./first-steps.md).
 
 The highest-impact recommendations are:
 
@@ -49,7 +50,7 @@ Assumptions for this proposal:
 - Git is the history, collaboration, and review system. yam-db does not reproduce branches or history.
 - The catalog is edited by one yam-db transaction at a time within a working tree. Multiple branches may edit independently and merge through Git.
 - A Node-based CLI is acceptable. Supported Node versions, ESM/CJS policy, and TypeScript script execution remain release decisions.
-- Downstream systems can rebuild or materialize from a deterministic export and do not need to read yam-db's YAML directly.
+- Downstream systems can rebuild or materialize from the deterministic package snapshot and do not need to read yam-db's YAML directly.
 - Repository policy may be stricter than yam-db's core validity rules, especially for deletions and identity changes.
 
 Unknowns that materially affect implementation are collected in the decision log rather than silently resolved here.
@@ -60,9 +61,9 @@ Reference/catalog data often sits awkwardly between source code and an applicati
 
 yam-db occupies the narrow space between them:
 
-> A Git-native catalog authoring system in which canonical YAML is durable state, a schema defines portable invariants, local tooling performs safe mutations and queries, and deterministic exports feed downstream systems.
+> A Git-native catalog authoring system in which canonical YAML is durable state, a schema defines portable invariants, local tooling performs safe mutations and queries, and validated logical snapshots feed downstream systems.
 
-Generic primitives are tables, records, immutable IDs, scalar values, constraints, foreign keys, explicit order, physical sharding, transactions, queries, exports, fingerprints, and semantic changes. Categories, items, localized labels, prompts, and other domain records are examples, not built-in concepts.
+Generic primitives are tables, records, immutable IDs, scalar values, constraints, foreign keys, explicit order, physical sharding, transactions, queries, logical snapshots, fingerprints, and semantic changes. Categories, items, localized labels, prompts, and other domain records are examples, not built-in concepts.
 
 ### Non-goals for v1
 
@@ -89,11 +90,11 @@ Generic primitives are tables, records, immutable IDs, scalar values, constraint
 | `id`                | Stable machine identity. Generated by yam-db, independent of content, immutable during normal mutation.     |
 | `slug`              | Optional human-facing lookup key. Usually unique, editable, and not identity.                               |
 | `position`          | Optional explicit ordering value. Editable content, not identity or array position.                         |
-| Record revision     | Hash of one record's canonical logical content, including its `id`. Changes when that record changes.       |
+| Content revision    | Downstream hash of the fields a consumer considers historically meaningful.                                 |
 | Catalog fingerprint | Hash of the canonical logical schema and all canonical records. Independent of physical YAML layout.        |
 | Catalog release     | A downstream/product label or row that binds a fingerprint to publication metadata. Not generated identity. |
 | Model version       | A downstream recommendation/ML artifact version. It may cite a catalog release but is not part of yam-db.   |
-| Projection          | An ephemeral SQLite database or deterministic export derived from YAML.                                     |
+| Projection          | A downstream representation derived from the validated logical snapshot.                                    |
 | Canonical           | The one byte-level serialization yam-db writes for a given logical catalog.                                 |
 | Base-aware check    | Comparison of the current catalog with a Git revision to classify identity and schema changes.              |
 | Re-key              | Exceptional replacement of an immutable ID plus all inbound foreign keys. Not a normal update.              |

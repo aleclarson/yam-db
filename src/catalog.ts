@@ -431,7 +431,7 @@ function compareValues(left: unknown, right: unknown): number {
   return String(left) < String(right) ? -1 : 1
 }
 
-function isJsonCompatible(value: unknown): boolean {
+export function isJsonCompatible(value: unknown): boolean {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
   if (typeof value === 'number')
     return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))

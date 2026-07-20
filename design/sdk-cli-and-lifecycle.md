@@ -5,7 +5,7 @@ Last reviewed: 2026-07-20
 
 [Back to design overview](./README.md)
 
-Exploratory V1 implements the inline-only synchronous wrapper, the five-method table API for both reads and mutations, and the two commands documented in the repository [README](../README.md). SQLite, SQL, a dedicated query command, callback transactions, stdin/file loading, caching, exports, and the broader command matrix remain later proposals.
+Exploratory V1 implements the inline-only synchronous wrapper, the five-method table API for both reads and mutations, and the two commands documented in the repository [README](../README.md). The npm API also exposes validated snapshots and deterministic content fingerprints. SQLite, SQL, a dedicated query command, callback transactions, stdin/file loading, caching, and the broader command matrix remain later proposals.
 
 ## Mutation and SDK boundary
 
@@ -125,8 +125,7 @@ flowchart LR
     Y["Canonical YAML + schema"] --> V["yam-db validator"]
     V --> S["Logical catalog snapshot"]
     S --> Q["Ephemeral SQLite"]
-    S --> E["Deterministic export"]
-    S --> F["Catalog fingerprint"]
+    S --> E["Package snapshot + fingerprint"]
     S --> T["Transaction-scoped SDK"]
     T --> C["Canonical candidate files"]
     C --> V
@@ -142,8 +141,8 @@ The normal edit flow is:
 2. `yam run --dry-run` loads and validates the checkout, executes against a snapshot, and prints the semantic and file-level proposal.
 3. `yam run` repeats the operation under a writer lock, detects stale inputs, validates, and transactionally replaces affected YAML.
 4. Git shows canonical minimal diffs. `yam validate --base <revision>` checks both the checkout and identity/schema changes.
-5. Reviewers approve the Git change. CI reproduces validation and optional export verification on a fresh clone.
-6. A release pipeline creates a deterministic export, records its fingerprint, and materializes it downstream.
+5. Reviewers approve the Git change. CI reproduces validation on a fresh clone.
+6. A release pipeline reads the package snapshot, records its fingerprint, and materializes it downstream.
 
 ## Invariant enforcement matrix
 
@@ -161,7 +160,7 @@ Legend: **P** primary enforcer, **D** defense/diagnostic, **—** not responsibl
 | Concurrent/stale writes do not overwrite inputs      | **P** | **P** |           —           |     —      |           —            |   —    |    —     |
 | Destructive identity/schema changes are reviewed     |   —   |   D   |           —           |     —      |         **P**          |   —    |  policy  |
 | SQL query cannot mutate durable state                |   —   | **P** |           —           |     —      |           —            |   D    |    —     |
-| Export and fingerprint are deterministic             |   —   |   D   | **P** canonical model |     D      |           D            |   —    |    D     |
+| Snapshot and fingerprint are deterministic           | **P** |   —   | **P** canonical model |     D      |           D            |   —    |    D     |
 | Exact content shown to a user remains traceable      |   —   |   —   |           —           |     —      |           —            |   —    |  **P**   |
 | Postgres indexes and operational schema are suitable |   —   |   —   |           —           |     —      |           —            |   —    |  **P**   |
 
@@ -179,8 +178,8 @@ Exact flags below are proposals. They should be tested through cmd-ts help and p
 | MVP      | `yam validate`                              | Parse all managed files, validate schema/data/storage, detect recovery journals, check canonical bytes; optional `--base <git-ref>` classifies identity/schema changes; check mode is noninteractive. | Core correctness and CI entrypoint.                                                       |
 | MVP      | `yam run '<code>'`                          | Automatically wrap one trusted function body in `export default function ({ db }) { … }` and invoke it. File paths and standard input are unsupported.                                                | The generic mutation surface stays small without user-facing script loading.              |
 | Deferred | `yam query <sql>` / `--stdin`               | Consider an ephemeral projection only if inline JavaScript reads prove inadequate.                                                                                                                    | A separate SQL surface does not earn its complexity in exploratory V1.                    |
-| MVP      | `yam export`                                | Write deterministic versioned JSON to stdout/file; `--check <file>` verifies a committed artifact without rewriting.                                                                                  | Defines the downstream boundary and eliminates hand-maintained projections.               |
-| MVP      | `yam fingerprint`                           | Print only the catalog fingerprint by default, with optional structured output.                                                                                                                       | Easy release/CI composition and no need to parse an export.                               |
+| Rejected | `yam export`                                | Use `readCatalogSnapshot()` from the consuming package instead.                                                                                                                                       | Avoids a second serialization and command surface.                                        |
+| Rejected | `yam fingerprint`                           | Read the fingerprint from `readCatalogSnapshot()` in the consumer.                                                                                                                                    | Fingerprinting exists to support package consumers, not a separate shell workflow.        |
 | Later    | `yam diff --base <git-ref>`                 | Detailed semantic report independent of validation policy.                                                                                                                                            | Earns a command when report depth exceeds `validate --base`.                              |
 | Later    | Bulk operations                             | Prefer SDK bulk calls first; add commands only for safe import/export ergonomics.                                                                                                                     | Avoid a large CRUD CLI.                                                                   |
 | Later    | `yam rename table/field`                    | Atomically update schema/data and produce an explicit semantic rename.                                                                                                                                | Safer and more reviewable than remove/add once schema evolution is real.                  |

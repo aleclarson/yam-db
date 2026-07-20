@@ -1,6 +1,6 @@
 ---
 name: yam-db
-description: Work with Git-tracked yam-db catalogs through the `yam` CLI. Use when a repository contains `.yamrc` and `schema.yaml`, or when asked to validate, inspect, query, or mutate a YAML catalog managed by yam-db. Covers catalog concepts and the inline-only `yam run` JavaScript workflow.
+description: Work with Git-tracked yam-db catalogs through the `yam` CLI and package API. Use when a repository contains `.yamrc` and `schema.yaml`, or when asked to validate, inspect, query, mutate, fingerprint, or materialize a YAML catalog managed by yam-db. Covers the inline-only `yam run` workflow and downstream snapshot-import conventions.
 ---
 
 # yam-db
@@ -19,7 +19,7 @@ Require Node.js 20.18 or newer. Use the repository's `examples/synthetic-catalog
 - Follow schema nullability, enum, uniqueness, foreign-key, and ordering rules.
 - Expect deterministic serialization so a semantic change produces a reviewable Git diff.
 
-The exploratory CLI is intentionally small. Do not assume support for `yam init`, a query command, SQL, SQLite, script files, standard input, TypeScript, sharding, export, fingerprinting, migrations, or remote synchronization.
+The exploratory CLI is intentionally small. Do not assume support for `yam init`, a query or export command, SQL, SQLite, script files, standard input, TypeScript, sharding, migrations, or remote synchronization. Use the package API for validated snapshots and fingerprints.
 
 ## Follow the normal workflow
 
@@ -111,6 +111,38 @@ Confirm exact field names and required values from `schema.yaml`. Use IDs return
 - If the script throws or the resulting catalog fails validation, expect no YAML write.
 - Expect returned YAML data first by default, followed by inserted, updated, and deleted operation counts after a successful mutation. Pass `--json` when a machine-readable JSON result is more useful. Read-only runs print only returned data and incidental `console.log` output.
 - If an exploratory write produces an unexpected diff, inspect it first. Use Git recovery only after confirming the exact files and preserving unrelated changes.
+
+## Materialize a snapshot downstream
+
+Use the package API from application-owned importer code; do not parse the managed YAML directly:
+
+```ts
+import { fingerprintContent, readCatalogSnapshot } from 'yam-db'
+
+const snapshot = readCatalogSnapshot()
+```
+
+Let `readCatalogSnapshot()` discover the nearest `.yamrc` from `process.cwd()`, or pass `{ cwd }` to choose the discovery start. Treat `snapshot.fingerprint` as the identity of the complete validated catalog state.
+
+Follow this full-snapshot convention:
+
+1. Skip the import when the current downstream catalog fingerprint already equals `snapshot.fingerprint`.
+2. Otherwise, begin one downstream transaction and create a new import ID.
+3. Upsert every snapshot record by immutable `id`; stamp it with the import ID and clear its catalog-removal marker so restored IDs reactivate.
+4. Soft-delete catalog-managed rows not stamped with the current import ID. Scope this operation by catalog source or equivalent ownership marker; never sweep application-owned rows.
+5. Store `snapshot.fingerprint` as the materialized fingerprint and commit.
+
+Let the importer decide which fields create a historical content revision. Hash only that projection:
+
+```ts
+const prompt = snapshot.tables.prompts[0]
+const revision = fingerprintContent({
+  text: prompt.text,
+  options: prompt.options,
+})
+```
+
+Keep content revision policy separate from whole-catalog change detection. At this catalog scale, re-upsert the complete snapshot after a fingerprint change instead of comparing record sets. If repeated upserts cause timestamp or trigger churn, use Postgres `IS DISTINCT FROM` guards for domain fields while still stamping every present row with the current import ID. Keep database connections, mappings, transactions, migrations, SQL, and exact-content retention in the consuming application.
 
 ## Keep the scope narrow
 

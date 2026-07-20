@@ -39,7 +39,8 @@ export function createCli(environment: CliEnvironment = defaultEnvironment) {
       }),
     },
     async handler({ code }) {
-      const summary = await runInlineMutation(environment.cwd(), code)
+      const { output, summary } = await runInlineMutation(environment.cwd(), code)
+      if (output !== undefined) environment.write(output)
       if (summary.inserted + summary.updated + summary.deleted > 0) {
         environment.write(
           `Inserted ${summary.inserted}, updated ${summary.updated}, deleted ${summary.deleted}`,

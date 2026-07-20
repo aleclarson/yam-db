@@ -53,11 +53,11 @@ const counts = items.map(item => ({
   prompt_count: prompts.filter(prompt => prompt.item_id === item.id).length,
 }))
 
-console.log(JSON.stringify(counts, null, 2))
+return counts
 '
 ```
 
-`all()` and `get(id)` return isolated copies. A read-only run writes no YAML and prints no mutation summary; the inline code controls its own output with `console.log`.
+`all()` and `get(id)` return isolated copies. Return a JSON-serializable value to print it as formatted JSON. Returning `undefined` prints nothing. A read-only run writes no YAML and prints no mutation summary; use `console.log` only for incidental output.
 
 ## Run inline code
 
@@ -109,7 +109,7 @@ Confirm exact field names and required values from `schema.yaml`. Use IDs return
 - Prefer a single-quoted shell argument and double-quoted JavaScript strings, as in the examples.
 - Keep the script cohesive. If quoting becomes difficult, simplify the code rather than switching to an unsupported file or stdin form.
 - If the script throws or the resulting catalog fails validation, expect no YAML write.
-- Expect successful mutations to print inserted, updated, and deleted operation counts. Read-only runs print only what the inline code sends to `console.log`.
+- Expect returned JSON data first, followed by inserted, updated, and deleted operation counts after a successful mutation. Read-only runs print only returned data and incidental `console.log` output.
 - If an exploratory write produces an unexpected diff, inspect it first. Use Git recovery only after confirming the exact files and preserving unrelated changes.
 
 ## Keep the scope narrow

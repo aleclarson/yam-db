@@ -124,7 +124,7 @@ Exit condition: intentional malformed fixtures fail clearly, and a one-record ed
 
 - Use `all()` and `get(id)` to read isolated record copies.
 - Filter, map, group, and join records with ordinary JavaScript.
-- Let inline code control output through `console.log`.
+- Print a returned JSON-serializable value as formatted JSON; retain `console.log` for incidental output.
 - Do not rewrite table files or print mutation counts when no mutation method is called.
 
 Exit condition: one inline run joins categories, items, and prompts without changing YAML.

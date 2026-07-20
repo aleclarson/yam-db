@@ -20,6 +20,12 @@ export interface MutationResult {
   catalog: Catalog
   affectedTables: Set<string>
   summary: MutationSummary
+  returnValue: unknown
+}
+
+export interface InlineRunResult {
+  summary: MutationSummary
+  output: string | undefined
 }
 
 interface TableApi {
@@ -56,8 +62,9 @@ export async function applyInlineMutation(catalog: Catalog, code: string): Promi
   if (typeof script !== 'function')
     throw new CatalogError('Inline script wrapper did not produce a default function')
 
+  let returnValue: unknown
   try {
-    const returnValue = script({ db })
+    returnValue = script({ db })
     if (isPromiseLike(returnValue)) throw new CatalogError('Inline scripts must be synchronous')
   } catch (error) {
     if (error instanceof CatalogError) throw error
@@ -68,16 +75,31 @@ export async function applyInlineMutation(catalog: Catalog, code: string): Promi
 
   for (const tableName of affectedTables) sortTableRecords(workingCatalog.tables[tableName]!)
   validateCatalog(workingCatalog)
-  return { catalog: workingCatalog, affectedTables, summary }
+  return { catalog: workingCatalog, affectedTables, summary, returnValue }
 }
 
 export async function runInlineMutation(
   startDirectory: string,
   code: string,
-): Promise<MutationSummary> {
+): Promise<InlineRunResult> {
   const result = await applyInlineMutation(loadCatalog(startDirectory), code)
+  const output = serializeReturnValue(result.returnValue)
   writeCatalogTables(result.catalog, result.affectedTables)
-  return result.summary
+  return { summary: result.summary, output }
+}
+
+function serializeReturnValue(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+
+  try {
+    const output = JSON.stringify(value, null, 2)
+    if (output === undefined) throw new TypeError('value has no JSON representation')
+    return output
+  } catch (error) {
+    throw new CatalogError('Inline script return value could not be serialized as JSON', [
+      error instanceof Error ? error.message : String(error),
+    ])
+  }
 }
 
 function createTableApi(

@@ -19,7 +19,7 @@ describe('inline mutations', () => {
     const before = readTable(root, 'items')
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
-    const summary = await runInlineMutation(
+    const run = await runInlineMutation(
       root,
       `
         const items = db.table("items").all()
@@ -32,7 +32,10 @@ describe('inline mutations', () => {
       `,
     )
 
-    expect(summary).toEqual({ inserted: 0, updated: 0, deleted: 0 })
+    expect(run).toEqual({
+      summary: { inserted: 0, updated: 0, deleted: 0 },
+      output: undefined,
+    })
     expect(JSON.parse(log.mock.calls[0]![0])).toHaveLength(12)
     expect(JSON.parse(log.mock.calls[0]![0])[0]).toEqual({ slug: 'playing-piano', prompt_count: 5 })
     expect(readTable(root, 'items')).toBe(before)
@@ -111,7 +114,7 @@ describe('inline mutations', () => {
     const categoriesBefore = readTable(root, 'categories')
     const groupingsBefore = readTable(root, 'groupings')
 
-    const summary = await runInlineMutation(
+    const run = await runInlineMutation(
       root,
       `
         const item = db.table("items").insert({
@@ -138,7 +141,10 @@ describe('inline mutations', () => {
     )
 
     const catalog = loadCatalog(root)
-    expect(summary).toEqual({ inserted: 6, updated: 2, deleted: 0 })
+    expect(run).toEqual({
+      summary: { inserted: 6, updated: 2, deleted: 0 },
+      output: undefined,
+    })
     expect(
       catalog.tables.items!.records.find((record) => record.slug === 'composing-music'),
     ).toBeDefined()
@@ -226,6 +232,46 @@ describe('inline mutations', () => {
 
     expect(result._tag).toBe('ok')
     expect(output).toEqual([])
+  })
+
+  test('prints a returned value as formatted JSON', async () => {
+    const output: string[] = []
+    const result = await dryRun(
+      createCli({ cwd: () => fixtureRoot, write: (text) => output.push(text) }),
+      ['run', 'return db.table("items").all().map(item => item.slug).slice(0, 2)'],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(output).toEqual(['[\n  "playing-piano",\n  "writing-fiction"\n]'])
+  })
+
+  test('prints returned data before a mutation summary', async () => {
+    const root = copyFixture()
+    const output: string[] = []
+    const result = await dryRun(
+      createCli({ cwd: () => root, write: (text) => output.push(text) }),
+      [
+        'run',
+        `const item = db.table("items").update("${pianoId}", { label: "Piano performance" }); return item`,
+      ],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(JSON.parse(output[0]!)).toMatchObject({ id: pianoId, label: 'Piano performance' })
+    expect(output[1]).toBe('Inserted 0, updated 1, deleted 0')
+  })
+
+  test('rejects non-JSON return values before writing', async () => {
+    const root = copyFixture()
+    const before = readTable(root, 'items')
+
+    await expect(
+      runInlineMutation(
+        root,
+        `db.table("items").update("${pianoId}", { label: "Changed" }); return 1n`,
+      ),
+    ).rejects.toThrow(/could not be serialized as JSON/)
+    expect(readTable(root, 'items')).toBe(before)
   })
 })
 

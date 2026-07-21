@@ -132,7 +132,7 @@ Follow this full-snapshot convention:
 4. Soft-delete catalog-managed rows not stamped with the current import ID. Scope this operation by catalog source or equivalent ownership marker; never sweep application-owned rows.
 5. Store `snapshot.fingerprint` as the materialized fingerprint and commit.
 
-Let the importer decide which fields create a historical content revision. Hash only that projection:
+Skip content revisions for disposable development databases and events; update the current projection in place. Add immutable revisions before retaining production or production-like events whose exact historical content must remain auditable. Let the importer decide which fields create a revision and hash only that projection:
 
 ```ts
 const prompt = snapshot.tables.prompts[0]
@@ -142,7 +142,7 @@ const revision = fingerprintContent({
 })
 ```
 
-Keep content revision policy separate from whole-catalog change detection. At this catalog scale, re-upsert the complete snapshot after a fingerprint change instead of comparing record sets. If repeated upserts cause timestamp or trigger churn, use Postgres `IS DISTINCT FROM` guards for domain fields while still stamping every present row with the current import ID. Keep database connections, mappings, transactions, migrations, SQL, and exact-content retention in the consuming application.
+Keep content revision policy separate from whole-catalog change detection. Do not add revision tables to a development workflow merely for production parity, but do not defer them until after meaningful retained events already exist. At this catalog scale, re-upsert the complete snapshot after a fingerprint change instead of comparing record sets. If repeated upserts cause timestamp or trigger churn, use Postgres `IS DISTINCT FROM` guards for domain fields while still stamping every present row with the current import ID. Keep database connections, mappings, transactions, migrations, SQL, and exact-content retention in the consuming application.
 
 ## Keep the scope narrow
 

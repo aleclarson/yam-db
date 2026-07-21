@@ -127,7 +127,7 @@ const promptRevision = fingerprintContent({
 
 The snapshot contains the schema, logical tables, and a deterministic SHA-256 fingerprint. An application-owned importer can skip work when that fingerprint is already materialized. Otherwise, it should transactionally upsert every record by immutable ID, stamp each row with the current import ID, reactivate rows that reappear, and soft-delete managed rows not stamped by the current import. Scope soft deletion to the catalog source so application-owned rows are never affected.
 
-The importer decides which fields warrant a historical content revision and passes only those fields to `fingerprintContent`. If unnecessary Postgres updates begin advancing timestamps or firing triggers, use `IS DISTINCT FROM` guards for domain fields while still updating the import marker required for absence detection. yam-db intentionally provides no Postgres driver, SQL generation, migrations, or materialization command. See the [downstream materialization convention](./design/downstream-materialization.md).
+Disposable development databases do not need content revisions; update their current projection in place. Before retaining production or production-like events whose exact historical content matters, the importer should choose the revision fields and pass only those fields to `fingerprintContent`. If unnecessary Postgres updates begin advancing timestamps or firing triggers, use `IS DISTINCT FROM` guards for domain fields while still updating the import marker required for absence detection. yam-db intentionally provides no Postgres driver, SQL generation, migrations, or materialization command. See the [downstream materialization convention](./design/downstream-materialization.md).
 
 ## Agent workflow
 

@@ -47,7 +47,11 @@ Soft deletion must be scoped by a catalog source, tenant, destination table, or 
 
 ## Content revisions
 
-The application decides which fields define historical meaning:
+Do not create content revisions in ordinary development when the downstream database and its events are disposable. Upsert the current projection in place and use the catalog fingerprint only to decide whether an import is needed. This keeps local setup and schema iteration simple.
+
+Introduce immutable revisions before an environment begins retaining events whose exact historical content must remain auditable. Staging environments with durable test evidence or production-like retention should follow the same rule as production rather than the disposable-development rule.
+
+When revisions are required, the application decides which fields define historical meaning:
 
 ```ts
 const revision = fingerprintContent({
@@ -56,7 +60,7 @@ const revision = fingerprintContent({
 })
 ```
 
-Compare that fingerprint with the current stored revision to decide whether to append an immutable content version. Other field changes may update the current materialized row without creating a historical revision. A downstream event that must preserve exact meaning should reference an immutable revision or retain the exact content it used.
+Compare that fingerprint with the current stored revision to decide whether to append an immutable content version. Other field changes may update the current materialized row without creating a historical revision. A downstream event that must preserve exact meaning should reference an immutable revision or retain the exact content it used. Add this before retaining those events; an importer cannot reliably reconstruct which overwritten content an earlier event used after the fact.
 
 The catalog fingerprint is sufficient to decide whether any import is needed. Do not add a second full-record fingerprint merely to optimize materialization unless measured pressure appears.
 

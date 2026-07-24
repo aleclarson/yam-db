@@ -117,6 +117,107 @@ describe('inline mutations', () => {
     expect((await dryRun(cli, ['run', 'db.table("items").all()', 'extra']))._tag).toBe('error')
   })
 
+  test('treats logically equal scalar, null, object, array, and partial patches as no-ops', async () => {
+    const catalog = loadCatalog(fixtureRoot)
+    catalog.tables.groupings!.records.find((record) => record.id === creativePracticeId)!.metadata =
+      {
+        channels: ['web', { enabled: true, locale: 'en' }],
+        featured: true,
+        weight: 90,
+      }
+
+    const result = await applyInlineMutation(
+      catalog,
+      `
+        db.table("items").update("${pianoId}", { label: "Playing piano" })
+        db.table("items").update("${fictionId}", { presentation: null })
+        db.table("groupings").update("${creativePracticeId}", {
+          metadata: {
+            weight: 90,
+            featured: true,
+            channels: ["web", { locale: "en", enabled: true }],
+          },
+        })
+        return db.table("items").update("${pianoId}", {})
+      `,
+    )
+
+    expect(result.returnValue).toEqual(
+      catalog.tables.items!.records.find((record) => record.id === pianoId),
+    )
+    expect(result.summary).toEqual({ inserted: 0, updated: 0, deleted: 0 })
+    expect([...result.affectedTables]).toEqual([])
+    expect(result.catalog).toEqual(catalog)
+
+    const arrayOrderChange = await applyInlineMutation(
+      catalog,
+      `
+        db.table("groupings").update("${creativePracticeId}", {
+          metadata: {
+            weight: 90,
+            featured: true,
+            channels: [{ locale: "en", enabled: true }, "web"],
+          },
+        })
+      `,
+    )
+
+    expect(arrayOrderChange.summary).toEqual({ inserted: 0, updated: 1, deleted: 0 })
+    expect([...arrayOrderChange.affectedTables]).toEqual(['groupings'])
+  })
+
+  test('returns a record without a summary or file rewrite for a no-op update', async () => {
+    const root = copyFixture()
+    const tables = ['categories', 'groupings', 'items', 'prompts']
+    const before = Object.fromEntries(tables.map((table) => [table, readTable(root, table)]))
+    const output: string[] = []
+
+    const result = await dryRun(
+      createCli({ cwd: () => root, write: (text) => output.push(text) }),
+      [
+        'run',
+        `return db.table("items").update("${pianoId}", {
+          active: true,
+          presentation: { locale: "en", accent: "amber" },
+        })`,
+      ],
+    )
+
+    expect(result._tag).toBe('ok')
+    expect(output).toHaveLength(1)
+    expect(parseYaml(output[0]!)).toMatchObject({
+      id: pianoId,
+      active: true,
+      presentation: { accent: 'amber', locale: 'en' },
+    })
+    expect(Object.fromEntries(tables.map((table) => [table, readTable(root, table)]))).toEqual(
+      before,
+    )
+  })
+
+  test('counts an actual change once and rewrites only its table alongside no-op updates', async () => {
+    const root = copyFixture()
+    const categoriesBefore = readTable(root, 'categories')
+    const groupingsBefore = readTable(root, 'groupings')
+    const itemsBefore = readTable(root, 'items')
+    const promptsBefore = readTable(root, 'prompts')
+
+    const run = await runInlineMutation(
+      root,
+      `
+        db.table("categories").update("${artsId}", { label: "Arts" })
+        db.table("items").update("${pianoId}", { label: "Piano performance" })
+        db.table("items").update("${pianoId}", { label: "Piano performance" })
+      `,
+    )
+
+    expect(run.summary).toEqual({ inserted: 0, updated: 1, deleted: 0 })
+    expect(readTable(root, 'categories')).toBe(categoriesBefore)
+    expect(readTable(root, 'groupings')).toBe(groupingsBefore)
+    expect(readTable(root, 'items')).not.toBe(itemsBefore)
+    expect(readTable(root, 'prompts')).toBe(promptsBefore)
+  })
+
   test('performs the representative multi-table workflow and rewrites only affected tables', async () => {
     const root = copyFixture()
     const categoriesBefore = readTable(root, 'categories')

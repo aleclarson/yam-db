@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { stringify } from 'yaml'
 import {
   CatalogError,
+  canonicalJson,
   type Catalog,
   type CatalogRecord,
   type CatalogTable,
+  isJsonCompatible,
   loadCatalog,
   sortTableRecords,
   validateCatalog,
@@ -154,7 +156,11 @@ function createTableApi(
       if ('id' in patch) throw new CatalogError(`${table.schema.name}.update: id is immutable`)
       const index = table.records.findIndex((candidate) => candidate.id === id)
       if (index === -1) throw new CatalogError(`${table.schema.name}.update: unknown ID ${id}`)
-      const updated = { ...table.records[index], ...structuredClone(patch) }
+      const current = table.records[index]!
+      const updated = { ...current, ...structuredClone(patch) }
+      if (isJsonCompatible(updated) && canonicalJson(updated) === canonicalJson(current)) {
+        return structuredClone(current)
+      }
       table.records[index] = updated
       affectedTables.add(table.schema.name)
       summary.updated++

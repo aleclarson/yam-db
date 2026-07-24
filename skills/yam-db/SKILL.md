@@ -111,6 +111,7 @@ Confirm exact field names and required values from `schema.yaml`. Use IDs return
 - If the script throws or the resulting catalog fails validation, expect no YAML write.
 - Expect returned YAML data first by default, followed by inserted, updated, and deleted operation counts after a successful mutation. Pass `--json` when a machine-readable JSON result is more useful. Read-only runs print only returned data and incidental `console.log` output.
 - If an exploratory write produces an unexpected diff, inspect it first. Use Git recovery only after confirming the exact files and preserving unrelated changes.
+- Treat an `update` whose patch is already logically equal as a successful no-op: it returns the existing record, prints no mutation summary by itself, and rewrites no table. Object key order is ignored; array order is significant.
 
 ## Materialize a snapshot downstream
 

@@ -188,24 +188,7 @@ export function validateCatalog(catalog: Catalog): void {
 
     for (const [index, record] of table.records.entries()) {
       const label = `${table.schema.name}[${index}]`
-      const fieldNames = Object.keys(table.schema.fields)
-      const recordKeys = Object.keys(record)
-
-      for (const key of recordKeys) {
-        if (!Object.hasOwn(table.schema.fields, key)) issues.push(`${label}.${key}: unknown field`)
-      }
-      for (const fieldName of fieldNames) {
-        if (!Object.hasOwn(record, fieldName)) {
-          issues.push(`${label}.${fieldName}: missing field`)
-          continue
-        }
-        validateFieldValue(
-          table.schema.fields[fieldName]!,
-          record[fieldName],
-          `${label}.${fieldName}`,
-          issues,
-        )
-      }
+      issues.push(...validateRecord(table.schema, record, label))
 
       const id = record.id
       if (typeof id === 'string') {
@@ -262,6 +245,32 @@ export function validateCatalog(catalog: Catalog): void {
   }
 
   if (issues.length > 0) throw new CatalogError('Catalog validation failed', issues)
+}
+
+export function validateRecord(
+  schema: TableSchema,
+  record: CatalogRecord,
+  label: string,
+): string[] {
+  const issues: string[] = []
+
+  for (const key of Object.keys(record)) {
+    if (!Object.hasOwn(schema.fields, key)) issues.push(`${label}.${key}: unknown field`)
+  }
+  for (const fieldName of Object.keys(schema.fields)) {
+    if (!Object.hasOwn(record, fieldName)) {
+      issues.push(`${label}.${fieldName}: missing field`)
+      continue
+    }
+    validateFieldValue(
+      schema.fields[fieldName]!,
+      record[fieldName],
+      `${label}.${fieldName}`,
+      issues,
+    )
+  }
+
+  return issues
 }
 
 export function serializeTable(table: CatalogTable): string {

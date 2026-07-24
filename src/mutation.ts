@@ -10,6 +10,7 @@ import {
   loadCatalog,
   sortTableRecords,
   validateCatalog,
+  validateRecord,
   writeCatalogTables,
 } from './catalog.js'
 
@@ -146,6 +147,7 @@ function createTableApi(
       if ('id' in record)
         throw new CatalogError(`${table.schema.name}.insert: id is generated and must be omitted`)
       const inserted = { id: randomUUID(), ...structuredClone(record) }
+      assertValidRecord(table, inserted, `${table.schema.name}.insert`)
       table.records.push(inserted)
       affectedTables.add(table.schema.name)
       summary.inserted++
@@ -158,6 +160,7 @@ function createTableApi(
       if (index === -1) throw new CatalogError(`${table.schema.name}.update: unknown ID ${id}`)
       const current = table.records[index]!
       const updated = { ...current, ...structuredClone(patch) }
+      assertValidRecord(table, updated, `${table.schema.name}.update`)
       if (isJsonCompatible(updated) && canonicalJson(updated) === canonicalJson(current)) {
         return structuredClone(current)
       }
@@ -203,8 +206,18 @@ function findDeletedRecordReferences(catalog: Catalog, deletedRecords: DeletedRe
   return issues
 }
 
+function assertValidRecord(table: CatalogTable, record: CatalogRecord, label: string): void {
+  const issues = validateRecord(table.schema, record, label)
+  if (issues.length > 0) throw new CatalogError(`${label}: record validation failed`, issues)
+}
+
 function assertPlainRecord(value: unknown, label: string): asserts value is CatalogRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new CatalogError(`${label}: expected a record object`)
+  }
+
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) {
     throw new CatalogError(`${label}: expected a record object`)
   }
 }

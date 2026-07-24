@@ -12,7 +12,9 @@ const pianoId = '00000000-0000-4000-8000-000000000201'
 const fictionId = '00000000-0000-4000-8000-000000000202'
 const potteryId = '00000000-0000-4000-8000-000000000203'
 const creativePracticeId = '00000000-0000-4000-8000-000000000101'
+const visualCultureId = '00000000-0000-4000-8000-000000000102'
 const artsId = '00000000-0000-4000-8000-000000000001'
+const outdoorsId = '00000000-0000-4000-8000-000000000002'
 const pianoPromptIds = [
   '00000000-0000-4000-8000-000000001001',
   '00000000-0000-4000-8000-000000001002',
@@ -101,6 +103,117 @@ describe('inline mutations', () => {
     await expect(
       applyInlineMutation(catalog, `db.table("items").update("${pianoId}", { id: "chosen" })`),
     ).rejects.toThrow(/id is immutable/)
+  })
+
+  test('rejects record-local errors at the operation boundary', async () => {
+    const result = await applyInlineMutation(
+      loadCatalog(fixtureRoot),
+      `
+        const errors = []
+        const capture = operation => {
+          try {
+            operation()
+          } catch (error) {
+            errors.push(error.message)
+          }
+        }
+        const validItem = {
+          grouping_id: "${creativePracticeId}",
+          slug: "local-validation",
+          label: "Local validation",
+          active: true,
+          presentation: null,
+          position: 40,
+        }
+
+        capture(() => db.table("items").insert({ ...validItem, unexpected: true }))
+        capture(() => {
+          const { label, ...missingField } = validItem
+          db.table("items").insert(missingField)
+        })
+        capture(() => db.table("items").update("${pianoId}", { active: "yes" }))
+        capture(() => db.table("items").update("${pianoId}", { unexpected: true }))
+        capture(() => db.table("items").update("${pianoId}", { toString: "unexpected" }))
+        capture(() => db.table("items").update("${pianoId}", null))
+        capture(() => db.table("items").update("${pianoId}", new Date()))
+        capture(() => db.table("items").insert({ id: "caller-controlled", ...validItem }))
+
+        db.table("items").update("${pianoId}", { label: "Validated locally" })
+        return errors
+      `,
+    )
+
+    expect(result.returnValue).toEqual([
+      expect.stringMatching(/items\.insert\.unexpected: unknown field/),
+      expect.stringMatching(/items\.insert\.label: missing field/),
+      expect.stringMatching(/items\.update\.active: expected a boolean/),
+      expect.stringMatching(/items\.update\.unexpected: unknown field/),
+      expect.stringMatching(/items\.update\.toString: unknown field/),
+      expect.stringMatching(/items\.update: expected a record object/),
+      expect.stringMatching(/items\.update: expected a record object/),
+      expect.stringMatching(/id is generated and must be omitted/),
+    ])
+    expect(result.summary).toEqual({ inserted: 0, updated: 1, deleted: 0 })
+    expect(
+      result.catalog.tables.items!.records.find((record) => record.id === pianoId)!.label,
+    ).toBe('Validated locally')
+  })
+
+  test('defers unresolved catalog-wide errors until the script completes', async () => {
+    await expect(
+      applyInlineMutation(
+        loadCatalog(fixtureRoot),
+        `
+          const earlyErrors = []
+          try {
+            db.table("items").update("${pianoId}", { position: 20 })
+          } catch (error) {
+            earlyErrors.push(error.message)
+          }
+          try {
+            db.table("groupings").update("${creativePracticeId}", {
+              category_id: "00000000-0000-4000-8000-999999999999",
+            })
+          } catch (error) {
+            earlyErrors.push(error.message)
+          }
+          if (earlyErrors.length > 0) throw new Error("catalog-wide validation ran early")
+        `,
+      ),
+    ).rejects.toThrow(
+      /duplicate unique value for \[grouping_id, position\][\s\S]*unknown categories ID/,
+    )
+  })
+
+  test('allows one script to repair temporary catalog-wide inconsistency', async () => {
+    const result = await applyInlineMutation(
+      loadCatalog(fixtureRoot),
+      `
+        const items = db.table("items")
+        items.update("${pianoId}", { position: 20 })
+        items.update("${fictionId}", { position: 10 })
+
+        const categories = db.table("categories")
+        const groupings = db.table("groupings")
+        categories.delete("${artsId}")
+        groupings.update("${creativePracticeId}", {
+          category_id: "${outdoorsId}",
+          position: 30,
+        })
+        groupings.update("${visualCultureId}", {
+          category_id: "${outdoorsId}",
+          position: 40,
+        })
+
+        return groupings.all().map(grouping => grouping.position)
+      `,
+    )
+
+    expect(result.returnValue).toEqual([30, 40, 10, 20])
+    expect(result.catalog.tables.groupings!.records.map((record) => record.position)).toEqual([
+      10, 20, 30, 40,
+    ])
+    expect(result.summary).toEqual({ inserted: 0, updated: 4, deleted: 1 })
   })
 
   test('rejects async scripts', async () => {

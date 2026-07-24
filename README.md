@@ -121,7 +121,9 @@ The table API is:
 - `db.table("name").update(id, patchWithoutId)`
 - `db.table("name").delete(id)`
 
-Inserts generate UUIDv4 IDs. IDs cannot be supplied or updated. An `update` whose patch is already logically equal returns the existing record without incrementing the update count or rewriting the table. Equality follows yam-db's JSON value semantics: object key order is ignored, while array order is significant. The entire in-memory result is validated before affected table files are rewritten deterministically. If the script throws or validation fails, no table file is written.
+Inserts generate UUIDv4 IDs. IDs cannot be supplied or updated. Inserted and updated records are checked immediately for unknown or missing fields and invalid values, so a script may catch an operation error without retaining an invalid record. Catalog-wide uniqueness and reference checks remain deferred until the script completes, allowing one script to repair temporary cross-record or cross-table inconsistency. The final records are sorted and the entire in-memory result is validated before affected table files are rewritten deterministically. If the script throws or validation fails, no table file is written.
+
+An `update` whose patch is already logically equal returns the existing record without incrementing the update count or rewriting the table. Equality follows yam-db's JSON value semantics: object key order is ignored, while array order is significant.
 
 Script files, stdin, TypeScript, imports, async scripts, SQL, SQLite, sharding, caching, export commands, and production durability are intentionally unsupported.
 

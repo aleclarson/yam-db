@@ -100,7 +100,7 @@ The initial table API is:
 - `db.table("name").update(id, patchWithoutId)`
 - `db.table("name").delete(id)`
 
-Confirm exact field names and required values from `schema.yaml`. Use IDs returned by `insert` for related records created in the same invocation.
+Confirm exact field names and required values from `schema.yaml`. Use IDs returned by `insert` for related records created in the same invocation. Record-local field and value errors throw from `insert` or `update`; uniqueness and reference validation waits until the complete script returns so related multi-step changes can repair temporary inconsistency.
 
 ## Handle shell and execution limits
 

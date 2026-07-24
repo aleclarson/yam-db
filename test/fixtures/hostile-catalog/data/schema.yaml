@@ -1,0 +1,44 @@
+formatVersion: 1
+tables:
+  parents:
+    fields:
+      id:
+        type: id
+      name:
+        type: string
+      enabled:
+        type: boolean
+      count:
+        type: integer
+      metadata:
+        type: json
+        nullable: true
+    unique:
+      - - name
+    orderBy:
+      - name
+  children:
+    fields:
+      id:
+        type: id
+      parent_id:
+        type: id
+        references:
+          table: parents
+      kind:
+        type: enum
+        values:
+          - primary
+          - secondary
+      name:
+        type: string
+      position:
+        type: integer
+    unique:
+      - - parent_id
+        - name
+      - - parent_id
+        - position
+    orderBy:
+      - parent_id
+      - position

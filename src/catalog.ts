@@ -2,13 +2,23 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { parseDocument, stringify } from 'yaml'
+import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path'
+import {
+  isAlias,
+  isNode,
+  isPair,
+  isScalar,
+  LineCounter,
+  parseDocument,
+  stringify,
+  visit,
+} from 'yaml'
 
 export type FieldType = 'id' | 'string' | 'boolean' | 'integer' | 'enum' | 'json'
 
@@ -63,6 +73,7 @@ export class CatalogError extends Error {
 
 const uuidV4Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const namePattern = /^[a-z][a-z0-9_]*$/
+const jsonNumberPattern = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/
 const supportedFieldTypes = new Set<FieldType>([
   'id',
   'string',
@@ -104,17 +115,32 @@ export function loadCatalog(startDirectory: string): Catalog {
   if (
     typeof config.dataDirectory !== 'string' ||
     config.dataDirectory.length === 0 ||
-    isAbsolute(config.dataDirectory)
+    isAbsolute(config.dataDirectory) ||
+    posix.isAbsolute(config.dataDirectory) ||
+    win32.isAbsolute(config.dataDirectory) ||
+    config.dataDirectory.includes('\\')
   ) {
     throw new CatalogError(`${configPath}: dataDirectory must be a non-empty relative path`)
   }
 
   const dataDirectory = resolve(projectRoot, config.dataDirectory)
-  if (relative(projectRoot, dataDirectory).startsWith('..')) {
+  if (!isPathInside(projectRoot, dataDirectory)) {
     throw new CatalogError(`${configPath}: dataDirectory must stay inside the project`)
   }
+  // resolve() only catches textual traversal. Resolve existing paths before any read so a
+  // checked-in symlink cannot redirect catalog input beyond its owning project.
+  assertRealPathInside(
+    projectRoot,
+    dataDirectory,
+    `${configPath}: dataDirectory must stay inside the project`,
+  )
 
   const schemaPath = join(dataDirectory, 'schema.yaml')
+  assertRealPathInside(
+    dataDirectory,
+    schemaPath,
+    `${schemaPath}: managed path must stay inside the data directory`,
+  )
   const schema = parseCatalogSchema(parseYaml(schemaPath), schemaPath)
   const declaredYamlFiles = new Set([
     'schema.yaml',
@@ -133,6 +159,11 @@ export function loadCatalog(startDirectory: string): Catalog {
 
   for (const table of Object.values(schema.tables)) {
     const path = join(dataDirectory, `${table.name}.yaml`)
+    assertRealPathInside(
+      dataDirectory,
+      path,
+      `${path}: managed path must stay inside the data directory`,
+    )
     const source = readFileSync(path, 'utf8')
     const value = parseYamlSource(source, path)
     if (!Array.isArray(value)) throw new CatalogError(`${path}: table data must be a YAML sequence`)
@@ -161,10 +192,10 @@ export function validateCatalog(catalog: Catalog): void {
       const recordKeys = Object.keys(record)
 
       for (const key of recordKeys) {
-        if (!(key in table.schema.fields)) issues.push(`${label}.${key}: unknown field`)
+        if (!Object.hasOwn(table.schema.fields, key)) issues.push(`${label}.${key}: unknown field`)
       }
       for (const fieldName of fieldNames) {
-        if (!(fieldName in record)) {
+        if (!Object.hasOwn(record, fieldName)) {
           issues.push(`${label}.${fieldName}: missing field`)
           continue
         }
@@ -387,7 +418,7 @@ function parseCatalogSchema(value: unknown, path: string): CatalogSchema {
 
   for (const table of Object.values(tables)) {
     for (const [fieldName, field] of Object.entries(table.fields)) {
-      if (field.references && !tables[field.references.table]) {
+      if (field.references && !Object.hasOwn(tables, field.references.table)) {
         throw new CatalogError(
           `${path}: ${table.name}.${fieldName} references unknown table ${field.references.table}`,
         )
@@ -482,7 +513,7 @@ function parseFieldGroups(
     const names = parseStringSequence(group, `${label}[${index}]`)
     if (names.length === 0) throw new CatalogError(`${label}[${index}] must not be empty`)
     for (const name of names) {
-      if (!(name in fields))
+      if (!Object.hasOwn(fields, name))
         throw new CatalogError(`${label}[${index}] references unknown field ${name}`)
     }
     return names
@@ -501,13 +532,68 @@ function parseYaml(path: string): unknown {
 }
 
 function parseYamlSource(source: string, path: string): unknown {
-  const document = parseDocument(source, { merge: false, uniqueKeys: true })
+  const lineCounter = new LineCounter()
+  const document = parseDocument(source, {
+    lineCounter,
+    merge: false,
+    uniqueKeys: true,
+    version: '1.2',
+  })
   if (document.errors.length > 0) {
     throw new CatalogError(
       `${path}: invalid YAML`,
       document.errors.map((error) => error.message),
     )
   }
+
+  const issues = document.warnings.map((warning) => warning.message)
+  const addIssue = (node: { range?: [number, number, number] | null }, message: string) => {
+    const position = node.range ? lineCounter.linePos(node.range[0]) : undefined
+    issues.push(position ? `line ${position.line}, column ${position.col}: ${message}` : message)
+  }
+
+  if (document.directives.yaml.explicit) issues.push('YAML directives are not supported')
+  if (Object.keys(document.directives.tags).some((handle) => handle !== '!!')) {
+    issues.push('YAML tag directives are not supported')
+  }
+
+  // These features either disappear or change meaning during toJS(). Reject them on the
+  // source tree so every accepted file has one portable logical interpretation.
+  visit(document, (_key, node) => {
+    if (isAlias(node)) addIssue(node, 'aliases are not supported')
+    if (isNode(node)) {
+      if (node.anchor) addIssue(node, 'anchors are not supported')
+      if (node.tag) addIssue(node, 'tags are not supported')
+    }
+    if (isPair(node)) {
+      if (!isScalar(node.key) || typeof node.key.value !== 'string') {
+        addIssue(isNode(node.key) ? node.key : {}, 'mapping keys must be strings')
+      } else if (node.key.value === '<<' && node.key.type === 'PLAIN') {
+        addIssue(node.key, 'merge keys are not supported')
+      }
+    }
+    if (isScalar(node) && node.type === 'PLAIN') {
+      if (node.value === null && node.source !== 'null') {
+        addIssue(node, 'null must be written as lowercase null')
+      } else if (
+        typeof node.value === 'boolean' &&
+        node.source !== (node.value ? 'true' : 'false')
+      ) {
+        addIssue(node, 'booleans must be written as lowercase true or false')
+      } else if (typeof node.value === 'number') {
+        if (!Number.isFinite(node.value)) {
+          addIssue(node, 'numbers must be finite')
+        } else if (Number.isInteger(node.value) && !Number.isSafeInteger(node.value)) {
+          addIssue(node, 'integer numbers must be safe')
+        } else if (!node.source || !jsonNumberPattern.test(node.source)) {
+          addIssue(node, 'numbers must use JSON decimal syntax')
+        }
+      }
+    }
+  })
+
+  if (issues.length > 0) throw new CatalogError(`${path}: unsupported YAML`, issues)
+
   try {
     return document.toJS({ maxAliasCount: 0 })
   } catch (error) {
@@ -519,6 +605,16 @@ function parseYamlSource(source: string, path: string): unknown {
 
 function parseJsonObject(source: string, path: string): Record<string, unknown> {
   try {
+    // JSON.parse silently keeps the last duplicate key. The JSON schema parse is used only
+    // to detect that lossy case; JSON.parse remains the authority for accepted JSON syntax.
+    const document = parseDocument(source, { schema: 'json', uniqueKeys: true })
+    const duplicateKeyErrors = document.errors.filter((error) => error.code === 'DUPLICATE_KEY')
+    if (duplicateKeyErrors.length > 0) {
+      throw new CatalogError(
+        `${path}: invalid JSON`,
+        duplicateKeyErrors.map((error) => error.message),
+      )
+    }
     return asRecord(JSON.parse(source), path)
   } catch (error) {
     if (error instanceof CatalogError) throw error
@@ -550,7 +646,7 @@ function assertName(value: string, label: string): void {
 function assertExactKeys(record: Record<string, unknown>, keys: string[], label: string): void {
   assertAllowedKeys(record, keys, label)
   for (const key of keys) {
-    if (!(key in record)) throw new CatalogError(`${label}: missing ${key}`)
+    if (!Object.hasOwn(record, key)) throw new CatalogError(`${label}: missing ${key}`)
   }
 }
 
@@ -559,4 +655,26 @@ function assertAllowedKeys(record: Record<string, unknown>, keys: string[], labe
   for (const key of Object.keys(record)) {
     if (!allowed.has(key)) throw new CatalogError(`${label}: unknown key ${key}`)
   }
+}
+
+function isPathInside(root: string, target: string): boolean {
+  const pathFromRoot = relative(root, target)
+  return (
+    pathFromRoot === '' ||
+    (!isAbsolute(pathFromRoot) && pathFromRoot !== '..' && !pathFromRoot.startsWith(`..${sep}`))
+  )
+}
+
+function assertRealPathInside(root: string, target: string, message: string): void {
+  let realRoot: string
+  let realTarget: string
+  try {
+    realRoot = realpathSync(root)
+    realTarget = realpathSync(target)
+  } catch (error) {
+    throw new CatalogError(`${target}: managed path cannot be resolved`, [
+      error instanceof Error ? error.message : String(error),
+    ])
+  }
+  if (!isPathInside(realRoot, realTarget)) throw new CatalogError(message)
 }

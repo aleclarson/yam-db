@@ -40,6 +40,21 @@ yam validate
 
 Validation covers the schema, values, UUIDv4 IDs, uniqueness, references, and record order.
 
+### Portable source boundary
+
+yam-db accepts a deliberately small YAML 1.2 profile. Mappings must have string keys;
+anchors, aliases, tags, merge keys, and YAML directives are unsupported. Plain `null`,
+booleans, and numbers must use lowercase JSON spellings and finite JSON decimal syntax;
+integer values must also be safely representable by JavaScript. YAML 1.2 tokens such as
+`yes` and date-looking text remain strings. Duplicate keys are rejected in both YAML and
+the JSON `.yamrc`.
+
+`.yamrc` accepts only `formatVersion` and a relative `dataDirectory`. Forward slashes are
+required so the same config resolves consistently on every supported operating system,
+and both lexical and symlink escapes from the project or data directory are rejected.
+See the [hostile-input experiment](./design/yaml-schema-boundary.md) for the complete case
+matrix and deliberate pre-alpha deferrals.
+
 ## Inspect
 
 Use `yam run` with ordinary JavaScript. `all()` and `get(id)` return isolated record copies, so reads cannot mutate the catalog accidentally. Return any JSON-serializable value to print it as YAML.

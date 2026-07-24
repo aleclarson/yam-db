@@ -7,6 +7,7 @@ Last reviewed: 2026-07-20
 This design is organized as a review set:
 
 - [Minimal pre-alpha first steps](./first-steps.md)
+- [Hostile YAML and schema boundary experiment](./yaml-schema-boundary.md)
 - [Storage, schema, identity, and YAML](./storage-schema-and-identity.md)
 - [SDK, CLI, SQLite, and lifecycle](./sdk-cli-and-lifecycle.md)
 - [Git, exports, releases, and failure handling](./git-exports-and-releases.md)

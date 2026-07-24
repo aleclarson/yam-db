@@ -13,6 +13,13 @@ const fictionId = '00000000-0000-4000-8000-000000000202'
 const potteryId = '00000000-0000-4000-8000-000000000203'
 const creativePracticeId = '00000000-0000-4000-8000-000000000101'
 const artsId = '00000000-0000-4000-8000-000000000001'
+const pianoPromptIds = [
+  '00000000-0000-4000-8000-000000001001',
+  '00000000-0000-4000-8000-000000001002',
+  '00000000-0000-4000-8000-000000001003',
+  '00000000-0000-4000-8000-000000001004',
+  '00000000-0000-4000-8000-000000001005',
+]
 
 describe('inline mutations', () => {
   test('queries related records with ordinary JavaScript without writing', async () => {
@@ -186,14 +193,92 @@ describe('inline mutations', () => {
     expect(readTable(root, 'prompts')).toBe(before)
   })
 
-  test('rejects restricted parent deletion without writing', async () => {
+  test('reports multiple inbound references to a deleted record without writing', async () => {
     const root = copyFixture()
     const before = readTable(root, 'categories')
 
     await expect(
       runInlineMutation(root, `db.table("categories").delete("${artsId}")`),
-    ).rejects.toThrow(/unknown categories ID/)
+    ).rejects.toMatchObject({
+      message:
+        'Inline mutation left deleted records referenced\n' +
+        `- Deleted categories ID ${artsId} is still referenced by 2 records through groupings.category_id ` +
+        '(referencing record IDs: 00000000-0000-4000-8000-000000000101, 00000000-0000-4000-8000-000000000102)',
+    })
     expect(readTable(root, 'categories')).toBe(before)
+  })
+
+  test('reports one remaining inbound reference and writes none of the mutation unit', async () => {
+    const root = copyFixture()
+    const itemsBefore = readTable(root, 'items')
+    const promptsBefore = readTable(root, 'prompts')
+
+    await expect(
+      runInlineMutation(
+        root,
+        `
+          db.table("items").delete("${pianoId}")
+          ${pianoPromptIds
+            .slice(0, 4)
+            .map((id) => `db.table("prompts").delete("${id}")`)
+            .join('\n')}
+        `,
+      ),
+    ).rejects.toMatchObject({
+      message:
+        'Inline mutation left deleted records referenced\n' +
+        `- Deleted items ID ${pianoId} is still referenced by 1 record through prompts.item_id ` +
+        `(referencing record ID: ${pianoPromptIds[4]})`,
+    })
+    expect(readTable(root, 'items')).toBe(itemsBefore)
+    expect(readTable(root, 'prompts')).toBe(promptsBefore)
+  })
+
+  test('allows dependents and their target to be deleted in one mutation unit', async () => {
+    const root = copyFixture()
+    const run = await runInlineMutation(
+      root,
+      `
+        db.table("items").delete("${pianoId}")
+        ${pianoPromptIds.map((id) => `db.table("prompts").delete("${id}")`).join('\n')}
+      `,
+    )
+    const catalog = loadCatalog(root)
+
+    expect(run.summary).toEqual({ inserted: 0, updated: 0, deleted: 6 })
+    expect(catalog.tables.items!.records.some((record) => record.id === pianoId)).toBe(false)
+    expect(catalog.tables.prompts!.records.some((record) => record.item_id === pianoId)).toBe(false)
+  })
+
+  test('allows dependents to be updated after deleting their target', async () => {
+    const root = copyFixture()
+    const run = await runInlineMutation(
+      root,
+      `
+        db.table("items").delete("${pianoId}")
+        const replacement = db.table("items").insert({
+          grouping_id: "${creativePracticeId}",
+          slug: "replacement-piano",
+          label: "Replacement piano",
+          active: true,
+          presentation: null,
+          position: 40,
+        })
+        db.table("prompts").all()
+          .filter(prompt => prompt.item_id === "${pianoId}")
+          .forEach(prompt => db.table("prompts").update(prompt.id, { item_id: replacement.id }))
+      `,
+    )
+    const catalog = loadCatalog(root)
+    const replacement = catalog.tables.items!.records.find(
+      (record) => record.slug === 'replacement-piano',
+    )!
+
+    expect(run.summary).toEqual({ inserted: 1, updated: 5, deleted: 1 })
+    expect(catalog.tables.items!.records.some((record) => record.id === pianoId)).toBe(false)
+    expect(
+      catalog.tables.prompts!.records.filter((record) => record.item_id === replacement.id),
+    ).toHaveLength(5)
   })
 
   test('writes nothing when the inline script throws', async () => {

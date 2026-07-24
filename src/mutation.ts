@@ -39,15 +39,21 @@ interface TableApi {
   delete(id: string): void
 }
 
+interface DeletedRecord {
+  tableName: string
+  id: string
+}
+
 export async function applyInlineMutation(catalog: Catalog, code: string): Promise<MutationResult> {
   const workingCatalog = structuredClone(catalog)
   const affectedTables = new Set<string>()
+  const deletedRecords: DeletedRecord[] = []
   const summary: MutationSummary = { inserted: 0, updated: 0, deleted: 0 }
   const db = {
     table(name: string): TableApi {
       const table = workingCatalog.tables[name]
       if (!table) throw new CatalogError(`Unknown table ${JSON.stringify(name)}`)
-      return createTableApi(table, affectedTables, summary)
+      return createTableApi(table, affectedTables, deletedRecords, summary)
     },
   }
 
@@ -77,7 +83,17 @@ export async function applyInlineMutation(catalog: Catalog, code: string): Promi
   }
 
   for (const tableName of affectedTables) sortTableRecords(workingCatalog.tables[tableName]!)
-  validateCatalog(workingCatalog)
+  // Referential validity belongs to the final candidate so a script can repair dependents after
+  // deleting their target. Only enrich a failed final validation with the recorded delete context.
+  try {
+    validateCatalog(workingCatalog)
+  } catch (error) {
+    const referenceIssues = findDeletedRecordReferences(workingCatalog, deletedRecords)
+    if (referenceIssues.length > 0) {
+      throw new CatalogError('Inline mutation left deleted records referenced', referenceIssues)
+    }
+    throw error
+  }
   return { catalog: workingCatalog, affectedTables, summary, returnValue }
 }
 
@@ -112,6 +128,7 @@ function serializeReturnValue(value: unknown, format: ReturnFormat): string | un
 function createTableApi(
   table: CatalogTable,
   affectedTables: Set<string>,
+  deletedRecords: DeletedRecord[],
   summary: MutationSummary,
 ): TableApi {
   return {
@@ -148,9 +165,36 @@ function createTableApi(
       if (index === -1) throw new CatalogError(`${table.schema.name}.delete: unknown ID ${id}`)
       table.records.splice(index, 1)
       affectedTables.add(table.schema.name)
+      deletedRecords.push({ tableName: table.schema.name, id })
       summary.deleted++
     },
   }
+}
+
+function findDeletedRecordReferences(catalog: Catalog, deletedRecords: DeletedRecord[]): string[] {
+  const issues: string[] = []
+
+  for (const deleted of deletedRecords) {
+    for (const table of Object.values(catalog.tables)) {
+      for (const [fieldName, field] of Object.entries(table.schema.fields)) {
+        if (field.references?.table !== deleted.tableName) continue
+        const references = table.records.filter((record) => record[fieldName] === deleted.id)
+        if (references.length === 0) continue
+
+        const recordIds = references
+          .slice(0, 5)
+          .map((record) => record.id)
+          .join(', ')
+        const omittedCount = references.length - 5
+        const context = omittedCount > 0 ? `${recordIds}, and ${omittedCount} more` : recordIds
+        issues.push(
+          `Deleted ${deleted.tableName} ID ${deleted.id} is still referenced by ${references.length} ${references.length === 1 ? 'record' : 'records'} through ${table.schema.name}.${fieldName} (referencing record ${references.length === 1 ? 'ID' : 'IDs'}: ${context})`,
+        )
+      }
+    }
+  }
+
+  return issues
 }
 
 function assertPlainRecord(value: unknown, label: string): asserts value is CatalogRecord {

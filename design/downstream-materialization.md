@@ -26,7 +26,9 @@ interface CatalogSnapshot {
 }
 ```
 
-The catalog fingerprint hashes the complete logical schema and records with a versioned domain separator. It changes when included catalog semantics change, but not because the repository moves or YAML object keys are written in another order. Physical storage details are not part of the snapshot.
+The catalog fingerprint hashes the complete logical schema and records with a versioned domain separator. It changes when included catalog semantics change, but not because the repository moves, YAML comments or quoting change, mapping keys are written in another order, enum members are reordered, or unique constraints are declared in another order. Physical storage details are not part of the snapshot.
+
+Schema field declaration order is a physical canonicalization choice: table YAML follows that order (with `id` required first), but the logical snapshot and fingerprint ignore it. `orderBy` sequence and canonical record sequence remain order-sensitive because they describe observable table ordering.
 
 `fingerprintContent(value)` applies the same portable value restrictions and deterministic object-key ordering with a separate content-fingerprint domain. Arrays remain order-sensitive; missing properties and `null` are distinct. The caller selects the value, so yam-db does not decide which record fields warrant a historical revision.
 

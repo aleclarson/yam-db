@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { parseDocument, stringify } from 'yaml'
@@ -109,6 +116,19 @@ export function loadCatalog(startDirectory: string): Catalog {
 
   const schemaPath = join(dataDirectory, 'schema.yaml')
   const schema = parseCatalogSchema(parseYaml(schemaPath), schemaPath)
+  const declaredYamlFiles = new Set([
+    'schema.yaml',
+    ...Object.keys(schema.tables).map((tableName) => `${tableName}.yaml`),
+  ])
+  const unexpectedYamlFile = readdirSync(dataDirectory)
+    .filter((name) => name.endsWith('.yaml') && !declaredYamlFiles.has(name))
+    .sort()[0]
+  if (unexpectedYamlFile) {
+    throw new CatalogError(
+      `${join(dataDirectory, unexpectedYamlFile)}: no table is declared for this YAML file`,
+    )
+  }
+
   const tables: Record<string, CatalogTable> = {}
 
   for (const table of Object.values(schema.tables)) {
